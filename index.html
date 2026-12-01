@@ -24,12 +24,13 @@
       </div>
     </div>
 
-    <!-- 桌面端顶栏四模式切换器 -->
+    <!-- 桌面端顶栏五模式切换器 -->
     <nav class="desktop-mode-nav">
       <button type="button" class="mode-nav-btn active" data-nav-mode="sim">⚔️ 模拟实战 (AI对战)</button>
       <button type="button" class="mode-nav-btn" data-nav-mode="cards">
-        🛠️ 改卡与新增单位 <span class="count-badge" id="navModBadge" style="display:none;">0</span>
+        🛠️ 改卡与新增 <span class="count-badge" id="navModBadge" style="display:none;">0</span>
       </button>
+      <button type="button" class="mode-nav-btn" data-nav-mode="audit">📊 平衡与阵营强度报告</button>
       <button type="button" class="mode-nav-btn" data-nav-mode="skills">🏛️ 阵营技能与科技</button>
       <button type="button" class="mode-nav-btn" data-nav-mode="sync">💾 保存与跨端同步</button>
     </nav>
@@ -74,8 +75,8 @@
     </div>
   </div>
 
-  <!-- 手机端底部固定单手大拇指导航栏 -->
-  <nav class="mobile-bottom-nav">
+  <!-- 手机端底部固定单手大拇指导航栏（五栏直达） -->
+  <nav class="mobile-bottom-nav five-cols">
     <button type="button" class="mob-nav-item active" data-nav-mode="sim">
       <span class="mob-ico">⚔️</span>
       <span class="mob-lbl">实战模拟</span>
@@ -84,6 +85,10 @@
       <span class="mob-ico">🛠️</span>
       <span class="mob-lbl">改卡/新增</span>
       <span class="mob-badge" id="mobModBadge" style="display:none;">0</span>
+    </button>
+    <button type="button" class="mob-nav-item" data-nav-mode="audit">
+      <span class="mob-ico">📊</span>
+      <span class="mob-lbl">平衡报告</span>
     </button>
     <button type="button" class="mob-nav-item" data-nav-mode="skills">
       <span class="mob-ico">🏛️</span>
@@ -100,6 +105,7 @@
 
   <script src="data.js"></script>
   <script src="maps.js"></script>
+  <script src="sp_theory.js"></script>
   <script src="workbench.js"></script>
   <script src="sim_engine.js"></script>
   <script src="sim_ui.js"></script>

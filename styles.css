@@ -2610,3 +2610,286 @@ button:hover {
   border-radius: 4px;
   background: rgba(255,255,255,0.03);
 }
+
+
+/* =========================================================================
+   v3.5 新增：SP 模型分拆解面板 & 全局平衡性与阵营强度统计报告页样式
+   ========================================================================= */
+
+@media (max-width: 820px) {
+  .mobile-bottom-nav.five-cols {
+    grid-template-columns: repeat(5, 1fr);
+  }
+  .mobile-bottom-nav.five-cols .mob-lbl {
+    font-size: 10.2px;
+  }
+}
+
+/* 单卡 SP 模型分评估框 */
+.sp-eval-box {
+  background: rgba(8, 15, 28, 0.88);
+  border: 1px solid rgba(56, 189, 248, 0.28);
+  border-radius: 9px;
+  padding: 9px 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.sp-eval-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.sp-score-main {
+  font-size: 12.5px;
+  color: #bae6fd;
+}
+
+.sp-score-main strong {
+  font-size: 14px;
+  color: #fde68a;
+}
+
+.sp-anchor-sub {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.sp-verdict-pill {
+  font-size: 11px;
+  font-weight: 800;
+  padding: 1px 8px;
+  border-radius: 999px;
+}
+.sp-verdict-pill.sp-balanced {
+  background: rgba(34, 197, 94, 0.16);
+  border: 1px solid rgba(34, 197, 94, 0.45);
+  color: #86efac;
+}
+.sp-verdict-pill.sp-strong {
+  background: rgba(56, 189, 248, 0.18);
+  border: 1px solid rgba(56, 189, 248, 0.45);
+  color: #7dd3fc;
+}
+.sp-verdict-pill.sp-over {
+  background: rgba(245, 158, 11, 0.22);
+  border: 1px solid #fbbf24;
+  color: #fde68a;
+}
+.sp-verdict-pill.sp-weak {
+  background: rgba(148, 163, 184, 0.16);
+  border: 1px solid rgba(148, 163, 184, 0.4);
+  color: #cbd5e1;
+}
+.sp-verdict-pill.sp-under {
+  background: rgba(244, 63, 94, 0.2);
+  border: 1px solid rgba(244, 63, 94, 0.5);
+  color: #fda4af;
+}
+
+.sp-parts-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.sp-part-chip {
+  font-size: 10.8px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(148, 163, 184, 0.18);
+  color: #e2e8f0;
+}
+
+.sp-flags-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.sp-flag-line {
+  font-size: 11px;
+  color: #fca5a5;
+  background: rgba(153, 27, 27, 0.28);
+  border-left: 2.5px solid #f87171;
+  padding: 3px 7px;
+  border-radius: 4px;
+}
+
+.sp-prose-comment {
+  font-size: 11.8px;
+  color: #cbd5e1;
+  line-height: 1.5;
+  border-top: 1px dashed rgba(148, 163, 184, 0.18);
+  padding-top: 5px;
+}
+
+/* 平衡性与阵营强度报告页 */
+.audit-hero-banner {
+  background: linear-gradient(135deg, rgba(2, 132, 199, 0.18), rgba(17, 24, 39, 0.96) 65%);
+  border: 1px solid rgba(56, 189, 248, 0.45);
+  border-radius: var(--radius-lg);
+  padding: 18px;
+  margin-bottom: 22px;
+}
+
+.audit-hero-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.audit-eyebrow {
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--cyan);
+  margin-bottom: 3px;
+}
+
+.audit-hero-head h2 {
+  font-size: 20px;
+  font-weight: 800;
+}
+
+.audit-lead-text {
+  font-size: 13px;
+  color: #cbd5e1;
+  margin: 10px 0 14px;
+}
+
+.diag-cards-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 12px;
+}
+
+@media (max-width: 900px) {
+  .diag-cards-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.diag-card {
+  background: rgba(11, 15, 23, 0.82);
+  border: 1px solid var(--border-subtle);
+  border-left: 4px solid var(--cyan);
+  border-radius: 10px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.diag-card.warn { border-left-color: #f59e0b; }
+.diag-card.danger { border-left-color: #f43f5e; }
+.diag-card.info { border-left-color: #38bdf8; }
+.diag-card.emerald { border-left-color: #10b981; }
+
+.diag-title {
+  font-size: 14px;
+  font-weight: 800;
+  color: #fff;
+}
+
+.diag-stat {
+  font-size: 12.5px;
+  color: #fde68a;
+}
+
+.diag-card p {
+  font-size: 12.2px;
+  color: #cbd5e1;
+  line-height: 1.52;
+}
+
+.tier-rank-pill {
+  display: inline-block;
+  padding: 2px 9px;
+  border-radius: 999px;
+  border: 1px solid;
+  font-weight: 800;
+  font-size: 12px;
+  background: rgba(255, 255, 255, 0.04);
+  white-space: nowrap;
+}
+
+.faction-audit-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.f-audit-card {
+  background: var(--bg-panel);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.fac-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.fac-summary {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #f8fafc;
+  background: rgba(255, 255, 255, 0.03);
+  padding: 8px 11px;
+  border-radius: 8px;
+}
+
+.fac-mvp-strip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.mvp-jump-chip {
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 700;
+  background: rgba(245, 158, 11, 0.16);
+  border-color: rgba(245, 158, 11, 0.45);
+  color: #fde68a;
+}
+.mvp-jump-chip.weak {
+  background: rgba(148, 163, 184, 0.14);
+  border-color: rgba(148, 163, 184, 0.35);
+  color: #cbd5e1;
+}
+
+.fac-detail-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 12.6px;
+  color: #dbe4f0;
+  line-height: 1.55;
+}
+
+.fac-rx-box {
+  margin-top: 2px;
+  background: rgba(16, 185, 129, 0.1);
+  border: 1px solid rgba(16, 185, 129, 0.35);
+  border-radius: 8px;
+  padding: 8px 11px;
+  color: #d1fae5;
+}

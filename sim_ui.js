@@ -19,6 +19,7 @@
     aiMode: "normal",    // "easy" | "normal" | "hard" | "hotseat"
     playerFirst: true,
     useEdited: true,
+    micro4Counter: true,
     aiSpeedMs: 420
   };
 
@@ -497,6 +498,11 @@
 
           <!-- 可行动绿点提示 -->
           ${canAct ? `<circle cx="${p.x - 17}" cy="${p.y - 18}" r="5" fill="#4ade80" stroke="#090d16" stroke-width="1.5" />` : ""}
+
+          <!-- 微缩四则反击：每回合 1 次警戒槽小菱形 ◆ -->
+          ${(match.config.micro4Counter !== false && e.retaliationReady && (e.atk || 0) > 0 && e.disabledTurns <= 0) ? `
+            <polygon points="${p.x},${p.y + 8} ${p.x + 4.5},${p.y + 12.5} ${p.x},${p.y + 17} ${p.x - 4.5},${p.y + 12.5}" fill="#fbbf24" stroke="#090d16" stroke-width="1" />
+          ` : ""}
 
           <!-- 英雄皇冠角标 -->
           ${e.isHero ? `<text x="${p.x - 17}" y="${p.y - 14}" text-anchor="middle" font-size="11">★</text>` : ""}
@@ -982,6 +988,10 @@
                 <input type="checkbox" id="cfgUseEditedChk" ${setupCfg.useEdited ? "checked" : ""} />
                 <span>✅ 启用我在【改卡工坊】修改的所有数值、词条与新增单位</span>
               </label>
+              <label class="cfg-check-row" style="color:#fde68a;">
+                <input type="checkbox" id="cfgMicro4Chk" ${setupCfg.micro4Counter !== false ? "checked" : ""} />
+                <span>🛡️ 启用「微缩四则反击体系」（每轮1次 ◆ 警戒槽 + 友军贴脸牵制自动【夹击】免反击+1伤）</span>
+              </label>
             </div>
           </div>
           <div class="modal-foot">
@@ -1101,6 +1111,9 @@
       }));
       document.getElementById("cfgUseEditedChk")?.addEventListener("change", e => {
         setupCfg.useEdited = e.target.checked;
+      });
+      document.getElementById("cfgMicro4Chk")?.addEventListener("change", e => {
+        setupCfg.micro4Counter = e.target.checked;
       });
       document.getElementById("btnStartConfiguredMatch")?.addEventListener("click", () => startNewMatch());
     }

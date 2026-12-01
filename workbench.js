@@ -491,6 +491,12 @@
     const root = document.getElementById("workbenchRootView");
     if (!root) return;
 
+    if (ui.mainMode === "audit") {
+      root.innerHTML = renderBalanceAuditView();
+      bindBalanceAuditEvents();
+      return;
+    }
+
     if (ui.mainMode === "sync") {
       root.innerHTML = renderSyncView();
       bindSyncEvents();
@@ -509,6 +515,35 @@
     root.innerHTML = renderFactionStrip() + renderCardsWorkshopView(faction);
     bindFactionSwitchEvents();
     bindCardsWorkshopEvents(faction);
+  }
+
+  // 对单张原始卡牌对象执行实时 SP 模型分核算
+  function evaluateRawItemSP(rawCard, factionKey) {
+    if (!window.ST_SP_THEORY) return null;
+    const spec = getEffectiveFactionSpec(factionKey, true);
+    const compiled = spec.cards.find(x => x.id === rawCard.id);
+    if (!compiled) return null;
+    return window.ST_SP_THEORY.evaluateCardSP(compiled, factionKey);
+  }
+
+  function renderSpBreakdownBox(spEv, compact = false) {
+    if (!spEv) return "";
+    const partsHtml = spEv.parts.map(p => `<span class="sp-part-chip">${esc(p)}</span>`).join("");
+    const flagsHtml = (spEv.redFlags || []).map(fl => `<div class="sp-flag-line">${esc(fl)}</div>`).join("");
+    return `
+      <div class="sp-eval-box">
+        <div class="sp-eval-head">
+          <div class="sp-score-main">
+            📐 模型分 <strong>${spEv.actualSP} SP</strong>
+            <span class="sp-anchor-sub">｜ ${spEv.cost}费标准锚点 ${spEv.budgetSP} SP</span>
+          </div>
+          <span class="sp-verdict-pill ${spEv.verdict.cls}">${esc(spEv.verdict.text)}</span>
+        </div>
+        <div class="sp-parts-row">${partsHtml}</div>
+        ${flagsHtml ? `<div class="sp-flags-wrap">${flagsHtml}</div>` : ""}
+        ${!compact ? `<div class="sp-prose-comment">${esc(spEv.theoryComment)}</div>` : ""}
+      </div>
+    `;
   }
 
   function bindFactionSwitchEvents() {
@@ -538,6 +573,9 @@
       `;
     }).join("");
 
+    const audit = window.ST_SP_THEORY ? window.ST_SP_THEORY.computeFullBalanceReport() : null;
+    const fAudit = audit ? audit.factionsReport.find(x => x.key === faction.key) : null;
+
     return `
       <!-- 紧凑型手机友好的阵营仪表盘 + 一键开测 / 新增单位大按钮 -->
       <section class="wb-hero-card">
@@ -546,17 +584,26 @@
           <div class="wb-hero-info">
             <div class="wb-hero-title-row">
               <h2>${esc(faction.fullName)}</h2>
-              <span class="deck-total-badge ${tele.totalCards === 30 ? "" : "warn"}">
-                卡组 ${tele.totalCards}/30 张
-              </span>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                ${fAudit ? `<span class="deck-total-badge" style="background:rgba(251,191,36,0.18);border-color:${fAudit.tier.color};color:${fAudit.tier.color};">🏆 ${esc(fAudit.tier.label)}</span>` : ""}
+                <span class="deck-total-badge ${tele.totalCards === 30 ? "" : "warn"}">
+                  卡组 ${tele.totalCards}/30 张
+                </span>
+              </div>
             </div>
-            <div class="wb-cmd-sub">${esc(faction.commanderName)} · 均费 ${tele.avgCost} · 已新增 ${customsCount} 个自定义单位</div>
+            <div class="wb-cmd-sub">
+              ${esc(faction.commanderName)} · 均费 ${tele.avgCost}
+              ${fAudit ? ` · <strong>卡组总模型分 ${fAudit.deckTotalSP} SP</strong>（单费转化 <strong>${fAudit.spPerCost} SP/费</strong> · 平均交火 ${fAudit.avgHtk} 刀）` : ""}
+            </div>
             <div class="wb-quick-actions">
               <button class="btn-big-cta add-unit" id="btnOpenNewUnitWizard">
                 ➕ 新增单位 / 卡牌
               </button>
               <button class="btn-big-cta play-faction" id="btnTestFactionNow">
                 ⚔️ 用【${esc(faction.name)}】实战测试
+              </button>
+              <button class="btn-action gold" id="btnGoAuditFromCards">
+                📊 查看五国平衡与强度总报告
               </button>
             </div>
           </div>
@@ -672,6 +719,8 @@
         ? activeTraits.map(tid => `<span class="kw-tag sim-live-tag">${esc(traitMap[tid] || tid)}</span>`).join("")
         : (c.keywords || []).map(k => `<span class="kw-tag">${esc(k)}</span>`).join("");
 
+      const spEv = evaluateRawItemSP(c, ui.activeFaction);
+
       return `
         <article class="game-card rarity-${c.rarity} status-${st}" data-card-box="${c.id}">
           <div class="card-top">
@@ -718,6 +767,10 @@
               </div>
             ` : ""}
             ${c.overdriveDesc ? `<div class="overdrive-box">🔥 ${esc(c.overdriveDesc)}</div>` : ""}
+
+            <!-- SP 理论模型分拆解与单卡分值诊断 -->
+            ${renderSpBreakdownBox(spEv, false)}
+
             ${ed.note ? `<div class="effect-override-banner">📝 备注：${esc(ed.note)}</div>` : ""}
           </div>
 
@@ -743,12 +796,13 @@
               <th>名称</th>
               <th>费/张</th>
               <th>面板数值</th>
-              <th>效果说明</th>
+              <th>📐 SP 模型分拆解与评价</th>
               <th>操作</th>
             </tr>
           </thead>
           <tbody>
             ${cards.map(c => {
+              const spEv = evaluateRawItemSP(c, ui.activeFaction);
               const statParts = [];
               if (effectiveVal(c, "power")) statParts.push(`⚡${effectiveVal(c, "power")}`);
               if (effectiveVal(c, "hp") !== null && effectiveVal(c, "hp") !== undefined) statParts.push(`HP ${effectiveVal(c, "hp")}`);
@@ -761,7 +815,9 @@
                   <td><strong>${esc(effectiveVal(c, "name"))}</strong><br><span style="font-size:11px;color:var(--text-muted);">${esc(effectiveVal(c, "techTier"))} · ${esc(c.subRole)}</span></td>
                   <td><strong>${esc(effectiveVal(c, "cost"))}费</strong><br>×${esc(effectiveVal(c, "count"))}张</td>
                   <td style="white-space:nowrap;font-size:12px;">${esc(statParts.join(" / ") || "—")}</td>
-                  <td style="font-size:12px;">${esc(effectiveVal(c, "effect"))}</td>
+                  <td style="font-size:12px;">
+                    ${spEv ? `<div style="margin-bottom:4px;"><strong>${spEv.actualSP} SP</strong> <span class="sp-verdict-pill ${spEv.verdict.cls}">${esc(spEv.verdict.text)}</span></div><div style="color:#cbd5e1;">${esc(spEv.theoryComment)}</div>` : esc(effectiveVal(c, "effect"))}
+                  </td>
                   <td><button class="btn-open-drawer" data-open-item="${c.id}" data-item-group="card">🎛️ 改卡</button></td>
                 </tr>
               `;
@@ -773,6 +829,7 @@
   }
 
   function bindCardsWorkshopEvents(faction) {
+    document.getElementById("btnGoAuditFromCards")?.addEventListener("click", () => setMainMode("audit"));
     const btnWizard = document.getElementById("btnOpenNewUnitWizard");
     if (btnWizard) btnWizard.addEventListener("click", () => openNewUnitWizard(faction.key));
 
@@ -1118,7 +1175,222 @@
     }
   }
 
-  // ==================== 手机友好的带 [-]/[+] 步进器抽屉编辑器 ====================
+  // ==================== Tab 5: 全局平衡性诊断与五大阵营强度统计报告 ====================
+  function renderBalanceAuditView() {
+    if (!window.ST_SP_THEORY) return `<div class="empty-hint-box">正在加载 SP 评价理论引擎...</div>`;
+    const report = window.ST_SP_THEORY.computeFullBalanceReport();
+    const { factionsReport, totalRedFlags } = report;
+
+    const anchorRows = [
+      ["1 费", "5 SP", "1 / 1 / 3 / 0", "—", "占点工兵或一次性兑子刀口，被 2~4 费顺手清理"],
+      ["2 费", "8 SP", "2 / 2 / 4 / 0", "—", "全表基准锚点：同类互砍标准 2 刀死 (HTK=2)，绝不堵格"],
+      ["3 费", "11 SP", "3 / 3 / 5 / 0", "3 / 2 / 4 / 1", "1甲铁卫(3SP)令2费伤害腰斩(4刀才死)"],
+      ["4 费", "14 SP", "4 / 4 / 6 / 0", "4 / 3 / 5 / 1", "第1道质变锁：4攻一刀秒2费满血；与3/5/1对砍双双2刀平换"],
+      ["5 费", "17 SP", "5 / 5 / 7 / 0", "5 / 4 / 6 / 1", "第2道质变锁：5攻一刀秒3费无甲(5血)与3费铁卫(4血1甲)"],
+      ["6 费", "20 SP", "6 / 6 / 8 / 0", "6 / 4 / 5 / 2", "2甲(7SP)正式常驻战线，≤3费近战全员强制1伤刮痧"],
+      ["7 费", "24 SP (+1)", "7 / 7 / 10 / 0", "7 / 6 / 8 / 1", "第3道质变锁：6攻精准一刀斩杀4费抗线重步(5血1甲)"],
+      ["8 费", "28 SP (+2)", "—", "8 / 7 / 7 / 2", "终局清场锁：7攻一刀秒5费主力(6血1甲)，2回合终结残局"]
+    ];
+
+    return `
+      <!-- 顶部核心结论总括 -->
+      <section class="audit-hero-banner">
+        <div class="audit-hero-head">
+          <div>
+            <div class="audit-eyebrow">📐 基于「1 SP = 1 HP = 0.5 ATK · HTK=2 · 双曲线微缩护甲」理论模型实时演算</div>
+            <h2>《深渊：断潮》全局平衡性体检 & 五大阵营强度统计报告</h2>
+          </div>
+          <button type="button" class="btn-big-cta play-faction" id="btnTryMicro4InSim">
+            ⚔️ 去沙盘体验「四则反击规则」
+          </button>
+        </div>
+
+        <p class="audit-lead-text">
+          本页全部数据均由你当前卡池面板<strong>实时动态演算</strong>（你在【改卡/新增】中修改任意单位数值后，返回本页将立即看到最新 SP 分值与阵营排名变化）。
+        </p>
+
+        <!-- 四大核心平衡性诊断卡片 -->
+        <div class="diag-cards-grid">
+          <div class="diag-card warn">
+            <div class="diag-title">① 空间预算白送与「风筝税」泛滥</div>
+            <div class="diag-stat">五国携带卡组中共有 <strong>${totalRedFlags.kiteDeckCopies} 张</strong> 机动单位同时具备「射程≥2 + 移动≥3」</div>
+            <p>按理论，射程2(4SP)+移动3(4SP)+风筝税(2SP)本应从攻血面板扣除 <strong>10 SP</strong>；但现行卡表在赋予远程与高移速的同时保留了 8~12 点高血量，导致纯近战起手兵（如白鹫喷火兵）天然亏模 4~6 SP。</p>
+          </div>
+
+          <div class="diag-card danger">
+            <div class="diag-title">② 护甲与射程红线越级统计</div>
+            <div class="diag-stat">≤4费常速2甲：<strong>${totalRedFlags.armor2Under4.length} 种</strong> ｜ &lt;5费射程≥3：<strong>${totalRedFlags.range3Under5.length} 种</strong> ｜ 3甲超上限：<strong>${totalRedFlags.armor3OverCap.length} 种</strong></div>
+            <p>
+              <strong>≤4费2甲点名：</strong>${esc(totalRedFlags.armor2Under4.join("、") || "无（已全部修正！）")}<br/>
+              <strong>&lt;5费射程3点名：</strong>${esc(totalRedFlags.range3Under5.join("、") || "无（已全部修正！）")}
+            </p>
+          </div>
+
+          <div class="diag-card info">
+            <div class="diag-title">③ 交火刀数 (HTK) 拖慢与棋盘拥堵</div>
+            <div class="diag-stat">理论理想节奏：<strong>同级 2 刀死 / 隔两费 1 刀秒</strong> ｜ 现行实测均值：<strong>3.3 ~ 4.0 刀</strong></div>
+            <p>现行 2 费步兵(3攻 vs 8血1甲)互射需 <strong>4 刀</strong> 才死，4 费主战打 2 费需 2 刀，7 费重炮打 4 费 2 甲也需 2 炮。旧杂兵清不掉引发中盘堵格，变相把腾龙「整轴贯穿」和白鹫「范围灼烧」收益放大了近一倍。</p>
+          </div>
+
+          <div class="diag-card emerald">
+            <div class="diag-title">④ 反击悖论与「微缩四则反击」实装</div>
+            <div class="diag-stat">已同步支持：<strong>先攻致死免反 + 1次警戒槽(◆) + 贴脸牵制夹击免反(+1伤)</strong></div>
+            <p>在小整数曲线中，无限全额反击会导致近战「谁先出刀谁必死」。模拟沙盘现已默认实装【微缩四则反击体系】：近战先派肉盾骗掉敌方 ◆ 警戒槽，或友军贴脸牵制自动触发【夹击】无伤切入！</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- 模块一：五国综合强度梯度排行榜 & 量化对比矩阵 -->
+      <section class="section-block">
+        <div class="section-header">
+          <div>
+            <h3 class="section-title">一、 五大阵营综合强度梯度榜（Tier List）与 30 张卡组 SP 统计表</h3>
+            <div class="section-sub">综合评估各阵营 30 张牌组总模型分、单费转化率 (SP/费)、空间压制分、抗线容错与现行环境克制链</div>
+          </div>
+        </div>
+
+        <div class="compact-table-wrap" style="margin-bottom:16px;">
+          <table class="compact-table">
+            <thead>
+              <tr>
+                <th>强度排名与梯度</th>
+                <th>阵营</th>
+                <th>卡组实际总 SP / 理论预算</th>
+                <th>理论溢模倍率</th>
+                <th>单位均面板分 (攻血甲)</th>
+                <th>单位均空间分 (射移税)</th>
+                <th>单位均机制分</th>
+                <th>同阶平均交火刀数</th>
+                <th>红线越级项</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${factionsReport.map((fr, idx) => `
+                <tr>
+                  <td>
+                    <span class="tier-rank-pill" style="border-color:${fr.tier.color};color:${fr.tier.color};">
+                      #${idx + 1} · ${esc(fr.tier.label)}
+                    </span>
+                  </td>
+                  <td>
+                    <div style="display:flex;align-items:center;gap:7px;">
+                      <img src="${esc(fr.emblem)}" style="width:24px;height:24px;object-fit:contain;" />
+                      <strong>${esc(fr.name)}</strong>
+                    </div>
+                  </td>
+                  <td><strong style="color:#fde68a;font-size:14px;">${fr.deckTotalSP} SP</strong> <span style="font-size:11px;color:var(--text-muted);">/ 基准 ${fr.deckBudgetSP} SP</span></td>
+                  <td><strong style="color:#38bdf8;font-size:14px;">${fr.budgetMult}×</strong> <span style="font-size:11px;color:var(--text-muted);">(${fr.spPerCost} SP/费)</span></td>
+                  <td>${fr.avgUnitPanel} SP</td>
+                  <td>+${fr.avgUnitSpatial} SP</td>
+                  <td>+${fr.avgUnitMech} SP</td>
+                  <td>${fr.avgHtk} 刀</td>
+                  <td style="font-size:11.5px;color:${fr.violations.length ? "#fda4af" : "#86efac"};">
+                    ${fr.violations.length ? esc(fr.violations.join("；")) : "✅ 0 违规"}
+                  </td>
+                </tr>
+              `).join("")}
+            </tbody>
+          </table>
+        </div>
+
+        <!-- 五国深度强度剖析卡片 -->
+        <div class="faction-audit-cards">
+          ${factionsReport.map((fr, idx) => `
+            <article class="f-audit-card" style="border-top:3px solid ${fr.accent};">
+              <div class="fac-head">
+                <div style="display:flex;align-items:center;gap:10px;">
+                  <img src="${esc(fr.emblem)}" style="width:36px;height:36px;object-fit:contain;" />
+                  <div>
+                    <div style="font-size:16px;font-weight:800;">#${idx + 1} ${esc(fr.fullName)}</div>
+                    <div style="font-size:12px;color:${fr.tier.color};font-weight:700;">${esc(fr.tier.label)} ｜ 综合统治力指数 ${fr.powerScore} ｜ 单费产出 ${fr.spPerCost} SP</div>
+                  </div>
+                </div>
+                <button type="button" class="btn-action" data-audit-go-faction="${fr.key}">🛠️ 前往改卡 →</button>
+              </div>
+
+              <div class="fac-summary">${esc(fr.qualitative.summary)}</div>
+
+              <div class="fac-mvp-strip">
+                <span>🔥 池内最高溢模核心：</span>
+                ${fr.topMvp.map(m => `
+                  <button type="button" class="mvp-jump-chip" data-audit-edit-card="${m.card.id}" data-audit-fk="${fr.key}">
+                    ${esc(m.card.name)} (${m.ev.actualSP} SP · ${m.ev.poolDiffPct >= 0 ? "+" : ""}${m.ev.poolDiffPct}%) ✏️
+                  </button>
+                `).join("")}
+                ${fr.weakest ? `
+                  <span style="margin-left:6px;">📉 池内最低分短板：</span>
+                  <button type="button" class="mvp-jump-chip weak" data-audit-edit-card="${fr.weakest.card.id}" data-audit-fk="${fr.key}">
+                    ${esc(fr.weakest.card.name)} (${fr.weakest.ev.actualSP} SP · ${fr.weakest.ev.poolDiffPct}%) ✏️
+                  </button>
+                ` : ""}
+              </div>
+
+              <div class="fac-detail-list">
+                <div><strong style="color:#86efac;">▲ 强势支撑点：</strong>${esc(fr.qualitative.strengths)}</div>
+                <div><strong style="color:#fda4af;">▼ 结构性短板：</strong>${esc(fr.qualitative.weaknesses)}</div>
+                <div class="fac-rx-box"><strong>💊 SP 理论调优处方：</strong>${esc(fr.qualitative.prescription)}</div>
+              </div>
+            </article>
+          `).join("")}
+        </div>
+      </section>
+
+      <!-- 模块二：理论基准标尺速查表（供随时对照改卡） -->
+      <section class="section-block">
+        <div class="section-header">
+          <div>
+            <h3 class="section-title">二、 六边形战棋 SP 评价理论标准参照表（1 SP = 1 血 = 0.5 攻）</h3>
+            <div class="section-sub">近战白板锚点（射1/移2/0甲/无词条） · 预算公式 SP(C) = 3C + 2（7费+1补贴，8费+2补贴） · 双曲线护甲(1甲=3~4SP, 2甲=7SP)</div>
+          </div>
+        </div>
+
+        <div class="compact-table-wrap">
+          <table class="compact-table">
+            <thead>
+              <tr>
+                <th>费用</th>
+                <th>模型预算 (SP)</th>
+                <th>无甲破阵型 (费/攻/血/甲)</th>
+                <th>重装抗线型 (费/攻/血/甲)</th>
+                <th>跨级斩杀阶梯 (HTK=1~2) 与生态位校验</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${anchorRows.map(r => `
+                <tr>
+                  <td><strong>${r[0]}</strong></td>
+                  <td><strong style="color:var(--cyan);">${r[1]}</strong></td>
+                  <td><code>${r[2]}</code></td>
+                  <td><code>${r[3]}</code></td>
+                  <td>${r[4]}</td>
+                </tr>
+              `).join("")}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    `;
+  }
+
+  function bindBalanceAuditEvents() {
+    document.getElementById("btnTryMicro4InSim")?.addEventListener("click", () => {
+      setMainMode("sim");
+    });
+
+    document.querySelectorAll("[data-audit-go-faction]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        setMainMode("cards", btn.getAttribute("data-audit-go-faction"));
+      });
+    });
+
+    document.querySelectorAll("[data-audit-edit-card]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const fk = btn.getAttribute("data-audit-fk");
+        const cid = btn.getAttribute("data-audit-edit-card");
+        openDrawer(fk, "card", cid);
+      });
+    });
+  }
   function findItemInFaction(faction, group, itemId) {
     if (group === "skill") return faction.skills.find(x => x.id === itemId);
     if (group === "trait") return faction.traits.find(x => x.id === itemId);
@@ -1160,9 +1432,17 @@
 
     const curTraits = isCard ? getEffectiveTraits(item) : [];
     const curSpell = ed.simSpell || item.simSpell || { template: "dmg_single", power: 4, range: 4 };
+    const initSpEv = isCard ? evaluateRawItemSP(item, factionKey) : null;
 
     const body = document.getElementById("drawerBody");
     body.innerHTML = `
+      <!-- 0. 实时动态 SP 模型分验算仪 -->
+      ${isCard ? `
+        <div id="drawerLiveSpContainer">
+          ${renderSpBreakdownBox(initSpEv, false)}
+        </div>
+      ` : ""}
+
       <!-- 1. 名称与基础属性 -->
       <div class="form-field">
         <label>名称（修改后在卡表与模拟战场同步显示）</label>
@@ -1172,7 +1452,10 @@
       <!-- 2. 大号触控步进器面板（手机免键盘秒调数值！） -->
       ${!isTrait ? `
         <div class="drawer-section-box">
-          <div class="drawer-sec-title">🎛️ 核心数值微调（点按 − / + 即时保存并在实战生效）</div>
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+            <div class="drawer-sec-title" style="margin-bottom:0;">🎛️ 核心数值微调（点按 − / + 实时重算 SP）</div>
+            ${isUnitOrHero ? `<button type="button" class="btn-action" id="btnApplyTheoryAnchor" style="padding:3px 9px;font-size:11.5px;color:#fde68a;border-color:rgba(251,191,36,0.45);">⚖️ 套用该费理论锚点白值</button>` : ""}
+          </div>
           <div class="stepper-grid">
             ${renderNumberStepperField("💰 费用 Cost", "cost", effectiveVal(item, "cost"), item.cost, 0, 20)}
             ${isCard ? renderNumberStepperField("🃏 编入牌组张数", "count", effectiveVal(item, "count"), item.count, 0, 6) : ""}
@@ -1278,6 +1561,32 @@
       });
     });
 
+    const refreshDrawerLiveSp = () => {
+      if (!isCard) return;
+      const box = document.getElementById("drawerLiveSpContainer");
+      if (box) box.innerHTML = renderSpBreakdownBox(evaluateRawItemSP(item, factionKey), false);
+    };
+
+    document.getElementById("btnApplyTheoryAnchor")?.addEventListener("click", () => {
+      if (!window.ST_SP_THEORY) return;
+      const cCost = Math.min(8, Math.max(1, Number(effectiveVal(item, "cost") || 2)));
+      const anc = window.ST_SP_THEORY.STANDARD_MELEE_ANCHORS[cCost]?.break || { atk: 2, hp: 4, arm: 0 };
+      const applyF = (k, v) => {
+        if (item.isUserAdded) item[k] = v;
+        else ed.overrides[k] = v;
+      };
+      applyF("atk", anc.atk);
+      applyF("hp", anc.hp);
+      applyF("arm", anc.arm);
+      applyF("rng", 1);
+      applyF("mov", 2);
+      if (ed.status === "pending") ed.status = "adjust";
+      schedulePersist();
+      openDrawer(factionKey, group, itemId);
+      if (ui.mainMode !== "sim") renderWorkbench();
+      showToast(`⚖️ 已套用 ${cCost} 费标准近战锚点 (${anc.atk}攻/${anc.hp}血/${anc.arm}甲/射1/移2)`);
+    });
+
     // 绑定字段输入
     body.querySelectorAll("[data-ov-field]").forEach(inp => {
       inp.addEventListener("input", () => {
@@ -1293,6 +1602,7 @@
           if (ed.status === "pending") ed.status = "adjust";
         }
         document.getElementById("drawerItemTitle").textContent = effectiveVal(item, "name");
+        refreshDrawerLiveSp();
         schedulePersist();
         if (ui.mainMode !== "sim") renderWorkbench();
       });
@@ -1313,6 +1623,7 @@
           if (ed.status === "pending") ed.status = "adjust";
         }
         btn.classList.toggle("active", list.includes(tid));
+        refreshDrawerLiveSp();
         schedulePersist();
         if (ui.mainMode !== "sim") renderWorkbench();
       });

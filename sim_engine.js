@@ -511,6 +511,7 @@
       if (e.activeCdLeft > 0) e.activeCdLeft--;
 
       e.ceramicReady = hasTrait(e, "ceramic");
+      e.retaliationReady = (e.atk || 0) > 0;
       e.tempAtkBonus = 0;
       e.tempRngBonus = 0;
       e.tempRailMove = false;
@@ -1124,6 +1125,17 @@
     const isRail = hasTrait(attacker, "railPierce");
     const ignoreCover = isThermal || isRail || hasTrait(attacker, "ignoreCover") || defender.marked || attacker.cardId === "NOD_10_prismCoastalGun";
 
+    const useMicro4 = state.config.micro4Counter !== false;
+    // 贴脸牵制即夹击（近战距离=1，且目标周围已有至少 1 名我方其他作战单位牵制 -> 免除反击并 +1 夹击伤！）
+    const isFlanking = useMicro4 && dist === 1 && !defender.isBuilding && getNeighbors(state.map, defender.q, defender.r).some(nb => {
+      const al = getEntityAt(state, nb.q, nb.r);
+      return al && al.team === attacker.team && !al.isBuilding && al.uid !== attacker.uid;
+    });
+    if (isFlanking) {
+      dmg += 1;
+      notes.push("夹击包抄+1(免反击)");
+    }
+
     // 高打低 +1
     if ((attTile?.elevation || 0) > (defTile?.elevation || 0) && dist <= 6) {
       dmg += 1; notes.push("高地+1");
@@ -1227,9 +1239,9 @@
       notes.push("白瓷偏转-2");
     }
 
-    // 预估反击伤害
+    // 预估反击伤害（支持微缩四则反击：先攻致死免反 + 每回合1次警戒槽 + 贴脸夹击免反）
     let counterDmg = 0;
-    const noRetaliation = attacker.cardId === "NOD_10_prismCoastalGun" && dist > 4;
+    const noRetaliation = (attacker.cardId === "NOD_10_prismCoastalGun" && dist > 4) || isFlanking || (useMicro4 && defender.retaliationReady === false);
     const predictedHpAfter = defender.hp + (isThermal || isRail ? 0 : (defender.guard || 0)) - dmg;
     if (!noRetaliation && predictedHpAfter > 0 && defender.disabledTurns <= 0 && (defender.atk || 0) > 0) {
       const defRng = getUnitEffectiveRange(state, defender, attacker);
@@ -1361,7 +1373,11 @@
     if (attacker.cardId === "GDI_10_juggernaut" && prev.notes.some(n => n.startsWith("标记"))) {
       for (const nb of getNeighbors(state.map, defender.q, defender.r)) {
         const sp = getEntityAt(state, nb.q, nb.r);
-        if (sp && sp.team !== attacker.team) applyRawDamage(state, sp, 3, attacker, false, "💥溅射");
+        if (sp && sp.team !== attacker.team) {
+          // 溅射不设 1 伤保底：Splash DMG = max(0, 3 - ARM)
+          const spDmg = Math.max(0, 3 - getUnitEffectiveArm(state, sp));
+          if (spDmg > 0) applyRawDamage(state, sp, spDmg, attacker, false, "💥溅射");
+        }
       }
     }
     if (attacker.cardId === "NOD_03_laserTower" && defender.hp > 0 && defender.unitClass === "vehicle") {
@@ -1462,8 +1478,11 @@
       pushLog(state, `🎵 【梯队声波校准】单次行动声波共振命中 ${multiHitEnemies} 个目标，沈惊澜恢复 +1 资金！`);
     }
 
-    // 反击结算
+    // 反击结算（触发后消耗本轮 1 次警戒槽 ◆）
     if (defender.hp > 0 && prev.counterDamage > 0 && attacker.hp > 0) {
+      if (state.config.micro4Counter !== false) {
+        defender.retaliationReady = false;
+      }
       pushVfx(state, { type: "beam", fromQ: defender.q, fromR: defender.r, toQ: attacker.q, toR: attacker.r, color: "#f87171" });
       applyRawDamage(state, attacker, prev.counterDamage, defender, false, "⚔️反击");
       // 赤星重装防化合成排：在净空力场内反击同样触发震荡击退！
@@ -1943,6 +1962,7 @@
       markedBonus: 0,
       camo: (def.simTraits || []).includes("camo"),
       ceramicReady: (def.simTraits || []).includes("ceramic"),
+      retaliationReady: (def.atk || 0) > 0,
       doseStage: def.id === "BH_EX2_cinderBreacher" ? 2 : ((def.simTraits || []).includes("startDose1") ? 1 : 0),
       movedHexes: 0,
       freeDriftLeft: 0,
