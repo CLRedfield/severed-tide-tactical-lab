@@ -1,0 +1,1768 @@
+// 《深渊：断潮》手机端与桌面端 · 改卡工坊、新增单位向导与存档管理模块
+(function () {
+  const DATA = window.SEVERED_TIDE_REVIEW_DATA;
+  const MAPS_TRAITS = window.SEVERED_TIDE_MAPS_AND_TRAITS;
+  const STORAGE_KEY = "SeveredTide_CardReview_v2";
+  const SLOTS_KEY = "SeveredTide_SaveSlots_v1";
+
+  const RARITY_LABELS = {
+    common: "白·普通",
+    rare: "蓝·精锐",
+    epic: "紫·史诗",
+    legendary: "橙·传说"
+  };
+
+  const STATUS_META = {
+    pending: { label: "⏳ 待审阅", short: "待审" },
+    approved: { label: "✅ 通过", short: "通过" },
+    adjust: { label: "✏️ 微调", short: "微调" },
+    rework: { label: "🔄 重做", short: "重做" }
+  };
+
+  // 核心持久化状态（向后兼容 v2 存档，并新增 simTraits / simSpell / allowFlexDeck）
+  let reviewState = {
+    version: "3.0-mobile-sim",
+    factionNotes: {},
+    itemEdits: {},
+    customCards: {},
+    settings: {
+      useEditedInSim: true,
+      allowFlexDeck: true // 允许卡组不满/超过30张时依然直接进入实战模拟测试！
+    }
+  };
+
+  let saveSlots = [null, null, null];
+
+  let ui = {
+    mainMode: "sim",          // "sim" | "cards" | "skills" | "sync"
+    activeFaction: "GDI",     // GDI | ST | ZOCOM | NOD | BH
+    categoryFilter: "all",    // all | default30 | infra | t1 | t2 | spell | customPool
+    tierFilter: "all",        // all | T0 | T1 | T2 | 奇谋
+    statusFilter: "all",
+    searchQuery: "",
+    viewMode: "grid",         // grid | table
+    serverConnected: false,
+    drawerItemKey: null       // { factionKey, group, itemId }
+  };
+
+  let saveTimer = null;
+
+  // ==================== 工具函数 ====================
+  function esc(str) {
+    if (str === null || str === undefined) return "";
+    return String(str)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function showToast(msg) {
+    const el = document.getElementById("toastBox");
+    if (!el) return;
+    el.textContent = msg;
+    el.classList.add("show");
+    clearTimeout(el._timer);
+    el._timer = setTimeout(() => el.classList.remove("show"), 2300);
+  }
+
+  function getFaction(key) {
+    return DATA.factions.find(f => f.key === key) || DATA.factions[0];
+  }
+
+  function getAllCardsForFaction(faction) {
+    const customs = reviewState.customCards[faction.key] || [];
+    return [...faction.cards, ...customs];
+  }
+
+  function getEdit(itemId) {
+    return reviewState.itemEdits[itemId] || { status: "pending", note: "", tags: [], overrides: {}, simTraits: null, simSpell: null };
+  }
+
+  function ensureEdit(itemId) {
+    if (!reviewState.itemEdits[itemId]) {
+      reviewState.itemEdits[itemId] = { status: "pending", note: "", tags: [], overrides: {}, simTraits: null, simSpell: null };
+    }
+    const ed = reviewState.itemEdits[itemId];
+    if (!ed.overrides) ed.overrides = {};
+    if (!ed.tags) ed.tags = [];
+    return ed;
+  }
+
+  function effectiveVal(item, field, ignoreEdits = false) {
+    if (!ignoreEdits) {
+      const ov = reviewState.itemEdits[item.id]?.overrides;
+      if (ov && ov[field] !== undefined && ov[field] !== "" && ov[field] !== null) {
+        return ov[field];
+      }
+    }
+    return item[field];
+  }
+
+  function isFieldModified(item, field) {
+    const ov = reviewState.itemEdits[item.id]?.overrides;
+    if (!ov || ov[field] === undefined || ov[field] === "") return false;
+    return String(ov[field]) !== String(item[field] ?? "");
+  }
+
+  function getEffectiveTraits(card, ignoreEdits = false) {
+    if (!ignoreEdits) {
+      const ed = reviewState.itemEdits[card.id];
+      if (ed && Array.isArray(ed.simTraits)) return [...ed.simTraits];
+    }
+    return Array.isArray(card.simTraits) ? [...card.simTraits] : inferDefaultSimTraits(card);
+  }
+
+  // 为内置 90 张卡牌自动推断基础可执行词条（供编辑器展示与叠加自定义词条）
+  function inferDefaultSimTraits(card) {
+    const kws = (card.keywords || []).join(" ") + " " + (card.effect || "");
+    const list = [];
+    if (kws.includes("窄轨急行")) list.push("railMove");
+    if (kws.includes("战线协同")) list.push("frontSynergy");
+    if (kws.includes("观测标记")) list.push("spotMark");
+    if (kws.includes("热能切裂")) list.push("thermalCut");
+    if (kws.includes("排烟掩护") || kws.includes("寒雾落弹")) list.push("mistGen");
+    if (kws.includes("稳固落锚")) list.push("anchored");
+    if (kws.includes("行军蓄能")) list.push("marchShield");
+    if (kws.includes("外骨骼焊修")) list.push("welder");
+    if (kws.includes("重甲援护")) list.push("zoc");
+    if (kws.includes("电磁超速穿甲")) list.push("railPierce");
+    if (kws.includes("声波贯穿 2")) list.push("sonic2");
+    if (kws.includes("声波贯穿 3") || kws.includes("声波贯穿 4") || kws.includes("声波贯穿 5")) list.push("sonic3");
+    if (kws.includes("陶瓷偏转")) list.push("ceramic");
+    if (kws.includes("移动净空源")) list.push("cleanAura");
+    if (kws.includes("震荡击退")) list.push("knockback");
+    if (kws.includes("光学迷彩") || kws.includes("永久迷彩")) list.push("camo");
+    if (kws.includes("高速破袭")) list.push("highSpeedRaid");
+    if (kws.includes("战后漂移") || kws.includes("极速漂移")) list.push("drift1");
+    if (kws.includes("持续引燃") || kws.includes("亡语泄漏引燃")) list.push("burn1");
+    if (kws.includes("白磷升阶")) list.push("burn2");
+    if (kws.includes("余烬引爆")) list.push("emberPop");
+    if (kws.includes("油罐殉爆")) list.push("oilDeath");
+    if (kws.includes("空降奇袭")) list.push("airdrop");
+    if (kws.includes("飞越岩脊")) list.push("flyRidge");
+    if (kws.includes("气垫悬浮")) list.push("hover");
+    if (kws.includes("迅捷出击(2格)")) list.push("rapid2");
+    else if (kws.includes("落地+1移")) list.push("rapid1");
+    if (kws.includes("反步兵+1")) list.push("antiInf1");
+    if (kws.includes("攻城+3") || kws.includes("对建筑额外造成 +3") || kws.includes("+4对建筑")) list.push("siege3");
+    if (kws.includes("深海岩芯巨钻") || kws.includes("+5 伤害")) list.push("siege5");
+    if (kws.includes("曲射破掩体")) list.push("ignoreCover");
+    return list;
+  }
+
+  function isItemNeedingAction(item) {
+    const ed = reviewState.itemEdits[item.id];
+    if (!ed) return false;
+    if (ed.status === "adjust" || ed.status === "rework") return true;
+    if (ed.note && ed.note.trim().length > 0) return true;
+    if (ed.tags && ed.tags.length > 0) return true;
+    if (Array.isArray(ed.simTraits)) return true;
+    if (ed.simSpell) return true;
+    if (ed.overrides) {
+      for (const k of Object.keys(ed.overrides)) {
+        if (isFieldModified(item, k)) return true;
+      }
+    }
+    return false;
+  }
+
+  function countFactionActionItems(faction) {
+    let count = 0;
+    if ((reviewState.factionNotes[faction.key] || "").trim()) count++;
+    const allItems = [
+      ...faction.skills,
+      ...faction.traits,
+      ...faction.hqBuildings,
+      ...getAllCardsForFaction(faction)
+    ];
+    for (const it of allItems) {
+      if (isItemNeedingAction(it) || it.isUserAdded) count++;
+    }
+    return count;
+  }
+
+  function countGlobalStats() {
+    let reviewed = 0, total = 0, actionCount = 0, customUnitCount = 0;
+    for (const f of DATA.factions) {
+      if ((reviewState.factionNotes[f.key] || "").trim()) actionCount++;
+      const customs = reviewState.customCards[f.key] || [];
+      customUnitCount += customs.length;
+      const allItems = [...f.skills, ...f.traits, ...f.hqBuildings, ...f.cards, ...customs];
+      total += allItems.length;
+      for (const it of allItems) {
+        const ed = reviewState.itemEdits[it.id];
+        const touched = it.isUserAdded || isItemNeedingAction(it) || (ed && ed.status && ed.status !== "pending");
+        if (touched) reviewed++;
+        if (isItemNeedingAction(it) || it.isUserAdded) actionCount++;
+      }
+    }
+    return { reviewed, total, actionCount, customUnitCount };
+  }
+
+  // ==================== 供模拟对战引擎调用的实时卡组与数值编译接口 ====================
+  function parsePowerNumber(powerStr) {
+    if (powerStr === null || powerStr === undefined || powerStr === "") return { supply: 0, draw: 0 };
+    const n = parseInt(String(powerStr).replace(/\s+/g, ""), 10);
+    if (isNaN(n) || n === 0) return { supply: 0, draw: 0 };
+    return n > 0 ? { supply: n, draw: 0 } : { supply: 0, draw: Math.abs(n) };
+  }
+
+  function getEffectiveFactionSpec(factionKey, useEdits = true) {
+    const f = getFaction(factionKey);
+    const ignore = !useEdits;
+
+    // 1. HQ 与直建科技建筑
+    const hqBuildMap = {};
+    f.hqBuildings.forEach((b, idx) => {
+      const p = parsePowerNumber(effectiveVal(b, "power", ignore));
+      const role = idx === 0 ? "hq" : idx === 1 ? "infantry" : idx === 2 ? "vehicle" : "tech";
+      hqBuildMap[role] = {
+        id: b.id,
+        role,
+        name: effectiveVal(b, "name", ignore),
+        cost: Number(effectiveVal(b, "cost", ignore) || 0),
+        hp: Number(effectiveVal(b, "hp", ignore) || 8),
+        arm: Number(effectiveVal(b, "arm", ignore) || 0),
+        powerSupply: p.supply,
+        powerDraw: p.draw,
+        techTier: effectiveVal(b, "techTier", ignore),
+        art: b.art,
+        effect: effectiveVal(b, "effect", ignore)
+      };
+    });
+
+    // 2. 指挥官与总部技能
+    const skills = f.skills.map(sk => ({
+      id: sk.id,
+      slot: sk.slot,
+      name: effectiveVal(sk, "name", ignore),
+      cost: Number(effectiveVal(sk, "cost", ignore) || 0),
+      techTier: effectiveVal(sk, "techTier", ignore),
+      effect: effectiveVal(sk, "effect", ignore)
+    }));
+
+    // 3. 卡组与全量卡牌定义
+    const sourceCards = ignore ? f.cards : getAllCardsForFaction(f);
+    const compiledCards = sourceCards.map(c => {
+      const p = parsePowerNumber(effectiveVal(c, "power", ignore));
+      const ed = reviewState.itemEdits[c.id];
+      const sub = c.subRole || "";
+      let unitClass = "infantry";
+      if (c.kind === "building") unitClass = "building";
+      else if (c.kind === "spell" || c.kind === "awakening") unitClass = "spell";
+      else if (sub.includes("载具") || sub.includes("机甲") || sub.includes("空骑") || sub.includes("潜航")) {
+        // 注意白鹫渡鸦空骑虽是空骑但在伞降营生产；我们用 producer 明确区分生产建筑
+        unitClass = "vehicle";
+      }
+
+      const prereqText = String(effectiveVal(c, "prereq", ignore) || "");
+      let producer = "any";
+      if (c.kind === "unit" || c.kind === "hero") {
+        if (prereqText.includes("守备营") || prereqText.includes("工坊") || prereqText.includes("营房") || prereqText.includes("警备营") || prereqText.includes("伞降营") || prereqText.includes("兵营")) {
+          producer = "infantry";
+        } else if (prereqText.includes("检修厂") || prereqText.includes("装配厂") || prereqText.includes("车辆厂") || prereqText.includes("车厂") || prereqText.includes("地勤坪") || prereqText.includes("重工")) {
+          producer = "vehicle";
+        } else {
+          producer = unitClass === "vehicle" ? "vehicle" : "infantry";
+        }
+      }
+
+      const mustBuildOn = (c.id.includes("_mine") || prereqText.includes("矿石") || prereqText.includes("Ore")) ? "tiberium" : "";
+
+      return {
+        id: c.id,
+        slot: c.slot,
+        isUserAdded: !!c.isUserAdded,
+        inDefaultDeck: !!c.inDefaultDeck,
+        kind: c.kind, // building | unit | hero | spell | awakening
+        unitClass,    // infantry | vehicle | building | spell
+        producer,     // infantry | vehicle | any
+        mustBuildOn,
+        subRole: c.subRole || "作战单位",
+        rarity: c.rarity || "common",
+        count: Math.max(0, Number(effectiveVal(c, "count", ignore) ?? 0)),
+        maxCount: c.maxCount || 3,
+        name: effectiveVal(c, "name", ignore),
+        subtitle: effectiveVal(c, "subtitle", ignore) || c.subtitle || "",
+        cost: Math.max(0, Number(effectiveVal(c, "cost", ignore) ?? 1)),
+        overdriveCost: Math.max(0, Number(effectiveVal(c, "overdriveCost", ignore) ?? 0)),
+        techTier: effectiveVal(c, "techTier", ignore) || "T1",
+        prereq: prereqText,
+        powerSupply: p.supply,
+        powerDraw: p.draw,
+        hp: effectiveVal(c, "hp", ignore) !== null && effectiveVal(c, "hp", ignore) !== "" && effectiveVal(c, "hp", ignore) !== undefined ? Number(effectiveVal(c, "hp", ignore)) : null,
+        atk: effectiveVal(c, "atk", ignore) !== null && effectiveVal(c, "atk", ignore) !== "" && effectiveVal(c, "atk", ignore) !== undefined ? Number(effectiveVal(c, "atk", ignore)) : 0,
+        arm: effectiveVal(c, "arm", ignore) !== null && effectiveVal(c, "arm", ignore) !== "" && effectiveVal(c, "arm", ignore) !== undefined ? Number(effectiveVal(c, "arm", ignore)) : 0,
+        mov: effectiveVal(c, "mov", ignore) !== null && effectiveVal(c, "mov", ignore) !== "" && effectiveVal(c, "mov", ignore) !== undefined ? Number(effectiveVal(c, "mov", ignore)) : 0,
+        rng: effectiveVal(c, "rng", ignore) !== null && effectiveVal(c, "rng", ignore) !== "" && effectiveVal(c, "rng", ignore) !== undefined ? Number(effectiveVal(c, "rng", ignore)) : 1,
+        keywords: c.keywords || [],
+        simTraits: getEffectiveTraits(c, ignore),
+        simSpell: (!ignore && ed?.simSpell) ? ed.simSpell : (c.simSpell || null),
+        effect: effectiveVal(c, "effect", ignore) || "",
+        overdriveDesc: c.overdriveDesc || "",
+        activeSkill: c.activeSkill ? {
+          ...c.activeSkill,
+          desc: (!ignore && ed?.overrides?.activeDesc) ? ed.overrides.activeDesc : c.activeSkill.desc
+        } : null,
+        art: c.art || f.emblem
+      };
+    });
+
+    return {
+      key: f.key,
+      name: f.name,
+      fullName: f.fullName,
+      accent: f.accent,
+      accentSoft: f.accentSoft,
+      emblem: f.emblem,
+      commanderName: f.commanderName,
+      commanderPortrait: f.commanderPortrait,
+      residue: f.key === "BH" ? "high" : f.key === "NOD" ? "light" : "none",
+      hqBuildings: hqBuildMap,
+      skills,
+      cards: compiledCards
+    };
+  }
+
+  // ==================== 持久化与同步 ====================
+  function updateBadges() {
+    const stats = countGlobalStats();
+    const modBadge = document.getElementById("navModBadge");
+    const mobModBadge = document.getElementById("mobModBadge");
+    if (modBadge) {
+      modBadge.textContent = stats.actionCount;
+      modBadge.style.display = stats.actionCount > 0 ? "inline-flex" : "none";
+    }
+    if (mobModBadge) {
+      mobModBadge.textContent = stats.actionCount;
+      mobModBadge.style.display = stats.actionCount > 0 ? "inline-flex" : "none";
+    }
+    const statusText = document.getElementById("headerStatusSub");
+    if (statusText) {
+      statusText.textContent = `已改 ${stats.actionCount} 项` + (stats.customUnitCount > 0 ? ` · 新增 ${stats.customUnitCount} 单位` : "");
+    }
+  }
+
+  function schedulePersist() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(reviewState));
+    } catch (_) {}
+    updateBadges();
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(pushToServer, 450);
+  }
+
+  async function pushToServer() {
+    // 仅在本地 127.0.0.1 / localhost 打开时尝试连接 Python 本地落盘接口，GitHub Pages 上静默跳过不报 404
+    const host = window.location.hostname;
+    if (host !== "127.0.0.1" && host !== "localhost") {
+      ui.serverConnected = false;
+      return;
+    }
+    try {
+      const md = buildMarkdownReport();
+      const resp = await fetch("/api/feedback", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ state: reviewState, markdown: md })
+      });
+      if (resp.ok) ui.serverConnected = true;
+    } catch (_) {
+      ui.serverConnected = false;
+    }
+  }
+
+  async function loadInitialState() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === "object") {
+          reviewState = Object.assign(reviewState, parsed);
+          if (!reviewState.settings) reviewState.settings = { useEditedInSim: true, allowFlexDeck: true };
+        }
+      }
+    } catch (_) {}
+
+    try {
+      const rawSlots = localStorage.getItem(SLOTS_KEY);
+      if (rawSlots) {
+        const parsedSlots = JSON.parse(rawSlots);
+        if (Array.isArray(parsedSlots)) saveSlots = parsedSlots;
+      }
+    } catch (_) {}
+
+    const host = window.location.hostname;
+    if (host === "127.0.0.1" || host === "localhost") {
+      try {
+        const resp = await fetch("/api/feedback", { cache: "no-store" });
+        if (resp.ok) {
+          const res = await resp.json();
+          ui.serverConnected = true;
+          if (res.exists && res.data && Object.keys(reviewState.itemEdits || {}).length === 0) {
+            reviewState = Object.assign(reviewState, res.data);
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(reviewState));
+          }
+        }
+      } catch (_) {}
+    }
+
+    updateBadges();
+    renderMainMode();
+  }
+
+  // ==================== 顶层模式路由 ====================
+  function setMainMode(mode, factionKey) {
+    ui.mainMode = mode;
+    if (factionKey) ui.activeFaction = factionKey;
+
+    document.querySelectorAll("[data-nav-mode]").forEach(btn => {
+      btn.classList.toggle("active", btn.getAttribute("data-nav-mode") === mode);
+    });
+
+    const simView = document.getElementById("simRootView");
+    const wbView = document.getElementById("workbenchRootView");
+
+    if (mode === "sim") {
+      simView.classList.remove("hidden");
+      wbView.classList.add("hidden");
+      if (window.ST_SIM_UI) window.ST_SIM_UI.onEnterSimTab();
+    } else {
+      simView.classList.add("hidden");
+      wbView.classList.remove("hidden");
+      renderWorkbench();
+    }
+  }
+
+  function renderMainMode() {
+    setMainMode(ui.mainMode);
+  }
+
+  // ==================== 渲染改卡/技能/存档工作台 ====================
+  function computeDeckTelemetry(faction) {
+    const allCards = getAllCardsForFaction(faction);
+    let totalCards = 0, weightedCost = 0;
+    const curve = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+    let infraCount = 0, infCount = 0, vehCount = 0, spellCount = 0;
+
+    for (const c of allCards) {
+      const cnt = Number(effectiveVal(c, "count") ?? 0);
+      if (cnt <= 0) continue;
+      const cost = Number(effectiveVal(c, "cost") ?? 0);
+      totalCards += cnt;
+      weightedCost += cost * cnt;
+      curve[Math.min(9, Math.max(0, Math.round(cost)))] += cnt;
+
+      if (c.kind === "building") infraCount += cnt;
+      else if (c.kind === "spell" || c.kind === "awakening") spellCount += cnt;
+      else if ((c.subRole || "").includes("载具") || (c.subRole || "").includes("机甲") || (c.subRole || "").includes("空骑")) vehCount += cnt;
+      else infCount += cnt;
+    }
+    const avgCost = totalCards > 0 ? (weightedCost / totalCards).toFixed(2) : "0.00";
+    return { totalCards, avgCost, curve, infraCount, infCount, vehCount, spellCount };
+  }
+
+  function renderFactionStrip() {
+    const faction = getFaction(ui.activeFaction);
+    document.documentElement.style.setProperty("--accent", faction.accent);
+    document.documentElement.style.setProperty("--accent-soft", faction.accentSoft);
+
+    return `
+      <div class="faction-pill-strip">
+        ${DATA.factions.map(f => {
+          const modC = countFactionActionItems(f);
+          const act = f.key === ui.activeFaction;
+          return `
+            <button class="faction-pill-btn ${act ? "active" : ""}"
+                    style="--f-color:${f.accent};--f-soft:${f.accentSoft};"
+                    data-pick-faction="${f.key}">
+              <img src="${esc(f.emblem)}" alt="${esc(f.name)}" />
+              <span>${esc(f.name)}</span>
+              ${modC > 0 ? `<em class="mini-mod-dot">${modC}</em>` : ""}
+            </button>
+          `;
+        }).join("")}
+      </div>
+    `;
+  }
+
+  function renderWorkbench() {
+    const root = document.getElementById("workbenchRootView");
+    if (!root) return;
+
+    if (ui.mainMode === "sync") {
+      root.innerHTML = renderSyncView();
+      bindSyncEvents();
+      return;
+    }
+
+    const faction = getFaction(ui.activeFaction);
+    if (ui.mainMode === "skills") {
+      root.innerHTML = renderFactionStrip() + renderSkillsAndTechView(faction);
+      bindFactionSwitchEvents();
+      bindSkillsEvents(faction);
+      return;
+    }
+
+    // 默认 ui.mainMode === "cards"
+    root.innerHTML = renderFactionStrip() + renderCardsWorkshopView(faction);
+    bindFactionSwitchEvents();
+    bindCardsWorkshopEvents(faction);
+  }
+
+  function bindFactionSwitchEvents() {
+    document.querySelectorAll("[data-pick-faction]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        ui.activeFaction = btn.getAttribute("data-pick-faction");
+        renderWorkbench();
+      });
+    });
+  }
+
+  // ==================== Tab 2: 改卡与新增单位主视图 ====================
+  function renderCardsWorkshopView(faction) {
+    const tele = computeDeckTelemetry(faction);
+    const maxBucket = Math.max(4, ...tele.curve);
+    const filteredCards = filterCards(getAllCardsForFaction(faction));
+    const customsCount = (reviewState.customCards[faction.key] || []).length;
+
+    const curveHtml = tele.curve.map((val, idx) => {
+      const h = Math.round((val / maxBucket) * 38);
+      return `
+        <div class="curve-col">
+          <span class="curve-val">${val || ""}</span>
+          <div class="curve-bar" style="height:${Math.max(val > 0 ? 5 : 2, h)}px;opacity:${val > 0 ? 1 : 0.2};"></div>
+          <span class="curve-lbl">${idx === 9 ? "9+" : idx}</span>
+        </div>
+      `;
+    }).join("");
+
+    return `
+      <!-- 紧凑型手机友好的阵营仪表盘 + 一键开测 / 新增单位大按钮 -->
+      <section class="wb-hero-card">
+        <div class="wb-hero-top">
+          <img class="wb-cmd-avatar" src="${esc(faction.commanderPortrait)}" alt="${esc(faction.commanderName)}" />
+          <div class="wb-hero-info">
+            <div class="wb-hero-title-row">
+              <h2>${esc(faction.fullName)}</h2>
+              <span class="deck-total-badge ${tele.totalCards === 30 ? "" : "warn"}">
+                卡组 ${tele.totalCards}/30 张
+              </span>
+            </div>
+            <div class="wb-cmd-sub">${esc(faction.commanderName)} · 均费 ${tele.avgCost} · 已新增 ${customsCount} 个自定义单位</div>
+            <div class="wb-quick-actions">
+              <button class="btn-big-cta add-unit" id="btnOpenNewUnitWizard">
+                ➕ 新增单位 / 卡牌
+              </button>
+              <button class="btn-big-cta play-faction" id="btnTestFactionNow">
+                ⚔️ 用【${esc(faction.name)}】实战测试
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="wb-curve-strip">
+          <div class="curve-bars">${curveHtml}</div>
+        </div>
+      </section>
+
+      <!-- 手机横向滑动筛选芯片 -->
+      <div class="mobile-filter-scroll">
+        ${renderFilterChip("categoryFilter", "all", "全部卡牌")}
+        ${renderFilterChip("categoryFilter", "default30", "携带中(>0张)")}
+        ${renderFilterChip("categoryFilter", "t1", "T1 单位")}
+        ${renderFilterChip("categoryFilter", "t2", "T2 决战")}
+        ${renderFilterChip("categoryFilter", "infra", "基建/防塔")}
+        ${renderFilterChip("categoryFilter", "spell", "奇谋/觉醒")}
+        ${renderFilterChip("categoryFilter", "customPool", "➕ 新增与拓展")}
+      </div>
+
+      <div class="wb-search-row">
+        <input type="text" class="search-input" id="cardSearchInput" placeholder="🔍 搜索单位名称 / 词条 / 效果..." value="${esc(ui.searchQuery)}" />
+        <button class="btn-action" id="btnToggleViewMode">
+          ${ui.viewMode === "grid" ? "📋 总表" : "🃏 卡片"}
+        </button>
+      </div>
+
+      <div id="cardsListContainer">
+        ${ui.viewMode === "grid" ? renderCardsGrid(filteredCards) : renderCardsTable(filteredCards)}
+      </div>
+    `;
+  }
+
+  function renderFilterChip(field, val, label) {
+    const active = ui[field] === val ? "active" : "";
+    return `<button class="filter-chip ${active}" data-filter-field="${field}" data-filter-val="${val}">${esc(label)}</button>`;
+  }
+
+  function filterCards(cards) {
+    return cards.filter(c => {
+      const cnt = Number(effectiveVal(c, "count") ?? 0);
+      const tier = effectiveVal(c, "techTier");
+      const ed = getEdit(c.id);
+
+      if (ui.categoryFilter === "default30" && cnt <= 0) return false;
+      if (ui.categoryFilter === "infra" && c.kind !== "building") return false;
+      if (ui.categoryFilter === "t1" && !((c.kind === "unit" || c.kind === "hero") && tier === "T1")) return false;
+      if (ui.categoryFilter === "t2" && !((c.kind === "unit" || c.kind === "hero") && tier === "T2")) return false;
+      if (ui.categoryFilter === "spell" && c.kind !== "spell" && c.kind !== "awakening") return false;
+      if (ui.categoryFilter === "customPool" && c.inDefaultDeck && !c.isUserAdded) return false;
+
+      if (ui.searchQuery.trim()) {
+        const q = ui.searchQuery.trim().toLowerCase();
+        const hay = [
+          effectiveVal(c, "name"), c.subtitle, c.subRole,
+          effectiveVal(c, "prereq"), effectiveVal(c, "effect"),
+          (c.keywords || []).join(" "), ed.note || ""
+        ].join(" ").toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }
+
+  function renderStatChip(item, field, icon, label, suffix = "") {
+    const base = item[field];
+    const cur = effectiveVal(item, field);
+    if ((cur === null || cur === undefined || cur === "") && (base === null || base === undefined || base === "")) {
+      return "";
+    }
+    const mod = isFieldModified(item, field);
+    return `
+      <span class="stat-chip ${mod ? "modified" : ""}">
+        <span class="lbl">${icon}${label}</span>
+        ${mod && base !== null && base !== undefined && base !== "" ? `<span class="old-val">${esc(base)}</span>` : ""}
+        <span class="val">${esc(cur)}${suffix}</span>
+      </span>
+    `;
+  }
+
+  function renderCardsGrid(cards) {
+    if (cards.length === 0) {
+      return `<div class="empty-hint-box">当前分类下暂无卡牌，点击上方「➕ 新增单位 / 卡牌」立即创建！</div>`;
+    }
+    const traitMap = {};
+    MAPS_TRAITS.executableTraits.forEach(t => { traitMap[t.id] = t.label; });
+
+    return `<div class="cards-grid">` + cards.map(c => {
+      const ed = getEdit(c.id);
+      const st = ed.status || "pending";
+      const curName = effectiveVal(c, "name");
+      const curCost = effectiveVal(c, "cost");
+      const curOd = Number(effectiveVal(c, "overdriveCost") || 0);
+      const curCount = Number(effectiveVal(c, "count") ?? 0);
+      const curTier = effectiveVal(c, "techTier");
+      const curPrereq = effectiveVal(c, "prereq");
+      const curEffect = effectiveVal(c, "effect");
+      const effectMod = isFieldModified(c, "effect");
+      const tierClass = curTier === "T2" ? "T2" : curTier === "奇谋" ? "spell" : "";
+
+      const statsHtml = [
+        renderStatChip(c, "power", "⚡", "", "电"),
+        renderStatChip(c, "hp", "❤️", "HP"),
+        renderStatChip(c, "atk", "⚔️", "ATK"),
+        renderStatChip(c, "arm", "🛡️", "ARM"),
+        renderStatChip(c, "mov", "👟", "MOV"),
+        renderStatChip(c, "rng", "🎯", "RNG")
+      ].filter(Boolean).join("");
+
+      const activeTraits = getEffectiveTraits(c);
+      const customTraitBadges = Array.isArray(ed.simTraits)
+        ? activeTraits.map(tid => `<span class="kw-tag sim-live-tag">${esc(traitMap[tid] || tid)}</span>`).join("")
+        : (c.keywords || []).map(k => `<span class="kw-tag">${esc(k)}</span>`).join("");
+
+      return `
+        <article class="game-card rarity-${c.rarity} status-${st}" data-card-box="${c.id}">
+          <div class="card-top">
+            <div class="card-art-box" data-open-item="${c.id}" data-item-group="card" style="cursor:pointer;">
+              <img src="${esc(c.art || "./assets/logo_mark.png")}" alt="${esc(curName)}" onerror="this.src='./assets/logo_mark.png'" />
+              <span class="cost-orb">${isFieldModified(c, "cost") ? `${c.cost}→` : ""}${esc(curCost)}费</span>
+              ${curOd > 0 ? `<span class="overdrive-orb">🔥${esc(curOd)}</span>` : ""}
+            </div>
+
+            <div class="card-head-info">
+              <div class="card-slot-row">
+                <span class="slot-code">${esc(c.slot)} · ${esc(c.subRole)}</span>
+                <div class="badge-row">
+                  <span class="rarity-pill ${c.rarity}">${RARITY_LABELS[c.rarity] || c.rarity}</span>
+                  ${c.isUserAdded ? `<span class="change-pill" style="background:rgba(34,197,94,0.2);color:#86efac;">玩家新增</span>` : ""}
+                </div>
+              </div>
+              <div class="card-name">${esc(curName)}</div>
+              <div class="card-tech-line">
+                <span class="tier-tag ${tierClass}">${esc(curTier)}</span>
+                <span class="prereq-text">${esc(curPrereq)}</span>
+              </div>
+              <!-- 手机端一键增减卡组携带张数 -->
+              <div class="quick-deck-stepper">
+                <span class="qds-label">编入牌组：</span>
+                <button type="button" class="qds-btn" data-step-count="${c.id}" data-delta="-1">−</button>
+                <strong class="qds-val ${curCount > 0 ? "in-deck" : ""}">${curCount} 张</strong>
+                <button type="button" class="qds-btn" data-step-count="${c.id}" data-delta="1">+</button>
+              </div>
+            </div>
+          </div>
+
+          ${statsHtml ? `<div class="stat-strip">${statsHtml}</div>` : ""}
+
+          <div class="card-body">
+            ${customTraitBadges ? `<div class="kw-row">${customTraitBadges}</div>` : ""}
+            <div class="${effectMod ? "effect-override-banner" : "effect-text"}">
+              ${effectMod ? `<strong>【已改效果】</strong>` : ""}${esc(curEffect)}
+            </div>
+            ${c.activeSkill ? `
+              <div class="hero-active-box">
+                <div class="hero-active-title">★ 主动技【${esc(c.activeSkill.name)}】(${c.activeSkill.cost}费/CD${c.activeSkill.cd})</div>
+                <div>${esc(ed.overrides?.activeDesc || c.activeSkill.desc)}</div>
+              </div>
+            ` : ""}
+            ${c.overdriveDesc ? `<div class="overdrive-box">🔥 ${esc(c.overdriveDesc)}</div>` : ""}
+            ${ed.note ? `<div class="effect-override-banner">📝 备注：${esc(ed.note)}</div>` : ""}
+          </div>
+
+          <div class="card-review-footer">
+            <div class="status-btn-row">
+              <button class="btn-edit-primary" data-open-item="${c.id}" data-item-group="card">
+                🎛️ 修改数值 / 词条 / 效果
+              </button>
+              ${c.isUserAdded ? `<button class="btn-del-custom" data-del-custom="${c.id}" title="删除此自定义卡牌">🗑️</button>` : ""}
+            </div>
+          </div>
+        </article>
+      `;
+    }).join("") + `</div>`;
+  }
+
+  function renderCardsTable(cards) {
+    return `
+      <div class="compact-table-wrap">
+        <table class="compact-table">
+          <thead>
+            <tr>
+              <th>名称</th>
+              <th>费/张</th>
+              <th>面板数值</th>
+              <th>效果说明</th>
+              <th>操作</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${cards.map(c => {
+              const statParts = [];
+              if (effectiveVal(c, "power")) statParts.push(`⚡${effectiveVal(c, "power")}`);
+              if (effectiveVal(c, "hp") !== null && effectiveVal(c, "hp") !== undefined) statParts.push(`HP ${effectiveVal(c, "hp")}`);
+              if (effectiveVal(c, "atk") !== null && effectiveVal(c, "atk") !== undefined) statParts.push(`ATK ${effectiveVal(c, "atk")}`);
+              if (effectiveVal(c, "arm") !== null && effectiveVal(c, "arm") !== undefined) statParts.push(`ARM ${effectiveVal(c, "arm")}`);
+              if (effectiveVal(c, "mov") !== null && effectiveVal(c, "mov") !== undefined) statParts.push(`MOV ${effectiveVal(c, "mov")}`);
+              if (effectiveVal(c, "rng") !== null && effectiveVal(c, "rng") !== undefined) statParts.push(`RNG ${effectiveVal(c, "rng")}`);
+              return `
+                <tr>
+                  <td><strong>${esc(effectiveVal(c, "name"))}</strong><br><span style="font-size:11px;color:var(--text-muted);">${esc(effectiveVal(c, "techTier"))} · ${esc(c.subRole)}</span></td>
+                  <td><strong>${esc(effectiveVal(c, "cost"))}费</strong><br>×${esc(effectiveVal(c, "count"))}张</td>
+                  <td style="white-space:nowrap;font-size:12px;">${esc(statParts.join(" / ") || "—")}</td>
+                  <td style="font-size:12px;">${esc(effectiveVal(c, "effect"))}</td>
+                  <td><button class="btn-open-drawer" data-open-item="${c.id}" data-item-group="card">🎛️ 改卡</button></td>
+                </tr>
+              `;
+            }).join("")}
+          </tbody>
+        </table>
+      </div>
+    `;
+  }
+
+  function bindCardsWorkshopEvents(faction) {
+    const btnWizard = document.getElementById("btnOpenNewUnitWizard");
+    if (btnWizard) btnWizard.addEventListener("click", () => openNewUnitWizard(faction.key));
+
+    const btnTest = document.getElementById("btnTestFactionNow");
+    if (btnTest) {
+      btnTest.addEventListener("click", () => {
+        setMainMode("sim");
+        if (window.ST_SIM_UI) window.ST_SIM_UI.quickStartWithFaction(faction.key);
+      });
+    }
+
+    const btnView = document.getElementById("btnToggleViewMode");
+    if (btnView) {
+      btnView.addEventListener("click", () => {
+        ui.viewMode = ui.viewMode === "grid" ? "table" : "grid";
+        renderWorkbench();
+      });
+    }
+
+    document.querySelectorAll("[data-filter-field]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        ui[btn.getAttribute("data-filter-field")] = btn.getAttribute("data-filter-val");
+        renderWorkbench();
+      });
+    });
+
+    const searchEl = document.getElementById("cardSearchInput");
+    if (searchEl) {
+      searchEl.addEventListener("input", () => {
+        ui.searchQuery = searchEl.value;
+        const wrap = document.getElementById("cardsListContainer");
+        const filtered = filterCards(getAllCardsForFaction(faction));
+        wrap.innerHTML = ui.viewMode === "grid" ? renderCardsGrid(filtered) : renderCardsTable(filtered);
+        bindCardGridActions(faction);
+      });
+    }
+
+    bindCardGridActions(faction);
+  }
+
+  function bindCardGridActions(faction) {
+    document.querySelectorAll("[data-open-item]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        openDrawer(faction.key, btn.getAttribute("data-item-group"), btn.getAttribute("data-open-item"));
+      });
+    });
+
+    document.querySelectorAll("[data-step-count]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const cardId = btn.getAttribute("data-step-count");
+        const delta = Number(btn.getAttribute("data-delta"));
+        const card = getAllCardsForFaction(faction).find(x => x.id === cardId);
+        if (!card) return;
+        const ed = ensureEdit(cardId);
+        const cur = Number(effectiveVal(card, "count") ?? 0);
+        const next = Math.max(0, Math.min(6, cur + delta));
+        if (next === card.count) delete ed.overrides.count;
+        else ed.overrides.count = next;
+        schedulePersist();
+        renderWorkbench();
+      });
+    });
+
+    document.querySelectorAll("[data-del-custom]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const cid = btn.getAttribute("data-del-custom");
+        if (!confirm("确定要删除这个自定义新增单位/卡牌吗？")) return;
+        reviewState.customCards[faction.key] = (reviewState.customCards[faction.key] || []).filter(x => x.id !== cid);
+        delete reviewState.itemEdits[cid];
+        schedulePersist();
+        renderWorkbench();
+        showToast("🗑️ 已删除自定义卡牌");
+      });
+    });
+  }
+
+  // ==================== Tab 3: 技能、词条与基地直建科技视图 ====================
+  function renderSkillsAndTechView(faction) {
+    const fNote = reviewState.factionNotes[faction.key] || "";
+    return `
+      <section class="section-block" style="margin-top:12px;">
+        <div class="faction-note-box" style="border-top:none;padding-top:0;background:var(--bg-panel);padding:14px;border-radius:12px;border:1px solid var(--border-subtle);">
+          <label for="factionNoteInput">📝 【${esc(faction.name)}】阵营整体定位与改动备忘：</label>
+          <textarea id="factionNoteInput" placeholder="记录你对【${esc(faction.name)}】整体节奏或机制的想法...">${esc(fNote)}</textarea>
+        </div>
+      </section>
+
+      <section class="section-block">
+        <h3 class="section-title" style="margin-bottom:10px;">一、 指挥官被动 & 大本营常驻技能</h3>
+        <div class="skills-grid">
+          ${faction.skills.map(sk => {
+            const touched = isItemNeedingAction(sk);
+            const costVal = effectiveVal(sk, "cost");
+            return `
+              <div class="skill-card ${touched ? "has-edit" : ""}">
+                <div>
+                  <div class="skill-card-head">
+                    <div>
+                      <div class="skill-name">${esc(effectiveVal(sk, "name"))}</div>
+                      <div class="skill-prereq">[${esc(effectiveVal(sk, "techTier"))}] ${costVal > 0 ? costVal + " 费 · " : "常驻被动 · "}${esc(effectiveVal(sk, "prereq"))}</div>
+                    </div>
+                  </div>
+                  <div class="skill-effect" style="margin-top:8px;">${esc(effectiveVal(sk, "effect"))}</div>
+                </div>
+                <div style="display:flex;justify-content:flex-end;border-top:1px solid var(--border-subtle);padding-top:8px;">
+                  <button class="btn-open-drawer" data-open-item="${sk.id}" data-item-group="skill">🎛️ 修改技能费用/描述</button>
+                </div>
+              </div>
+            `;
+          }).join("")}
+        </div>
+      </section>
+
+      <section class="section-block">
+        <h3 class="section-title" style="margin-bottom:10px;">二、 大本营直建科技树（修改后在模拟实战中实时生效！）</h3>
+        <div class="tech-tree-grid">
+          ${faction.hqBuildings.map(b => {
+            const touched = isItemNeedingAction(b);
+            return `
+              <div class="tech-node ${touched ? "has-edit" : ""}">
+                <img class="tech-thumb" src="${esc(b.art)}" alt="${esc(b.name)}" />
+                <div class="tech-body">
+                  <div class="tech-title-row">
+                    <span class="tier-tag ${b.techTier === "T2" ? "T2" : ""}">${esc(effectiveVal(b, "techTier"))} · ${esc(b.slot)}</span>
+                    <button class="btn-open-drawer" data-open-item="${b.id}" data-item-group="hq_build">🎛️ 改数值</button>
+                  </div>
+                  <div class="tech-name" style="margin-top:3px;">${esc(effectiveVal(b, "name"))}</div>
+                  <div class="tech-stats">
+                    <span class="mini-pill">💰 ${esc(effectiveVal(b, "cost"))}费</span>
+                    <span class="mini-pill">⚡ ${esc(effectiveVal(b, "power"))}电</span>
+                    <span class="mini-pill">❤️ HP ${esc(effectiveVal(b, "hp"))}</span>
+                    <span class="mini-pill">🛡️ ARM ${esc(effectiveVal(b, "arm"))}</span>
+                  </div>
+                  <div style="font-size:12px;color:#cbd5e1;">${esc(effectiveVal(b, "effect"))}</div>
+                </div>
+              </div>
+            `;
+          }).join("")}
+        </div>
+      </section>
+
+      <section class="section-block">
+        <h3 class="section-title" style="margin-bottom:10px;">三、 四大阵营专属机制词条</h3>
+        <div class="traits-grid">
+          ${faction.traits.map(tr => `
+            <div class="trait-card ${isItemNeedingAction(tr) ? "has-edit" : ""}">
+              <div class="trait-name">
+                <span>◆ ${esc(effectiveVal(tr, "name"))}</span>
+                <button class="btn-open-drawer" data-open-item="${tr.id}" data-item-group="trait">✏️ 编辑</button>
+              </div>
+              <div class="trait-desc">${esc(effectiveVal(tr, "desc"))}</div>
+            </div>
+          `).join("")}
+        </div>
+      </section>
+    `;
+  }
+
+  function bindSkillsEvents(faction) {
+    const fInput = document.getElementById("factionNoteInput");
+    if (fInput) {
+      fInput.addEventListener("input", () => {
+        reviewState.factionNotes[faction.key] = fInput.value;
+        schedulePersist();
+      });
+    }
+    document.querySelectorAll("[data-open-item]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        openDrawer(faction.key, btn.getAttribute("data-item-group"), btn.getAttribute("data-open-item"));
+      });
+    });
+  }
+
+  // ==================== Tab 4: 手机保存、多槽位快照与导入导出 ====================
+  function renderSyncView() {
+    const stats = countGlobalStats();
+    const md = buildMarkdownReport();
+
+    return `
+      <section class="sync-card-panel">
+        <div class="sync-status-banner">
+          <div style="font-size:24px;">🟢</div>
+          <div>
+            <div style="font-weight:800;font-size:15px;">手机浏览器实时自动保存已开启</div>
+            <div style="font-size:12.5px;color:var(--text-muted);">
+              你每一次点按加减数值、勾选词条或新增单位，都会立即存入本机缓存（共已改 <strong>${stats.actionCount}</strong> 处，新增 <strong>${stats.customUnitCount}</strong> 个单位），并在【⚔️ 模拟实战】中即时生效！
+            </div>
+          </div>
+        </div>
+
+        <h3 class="section-title" style="margin:18px 0 10px;">📦 手机本地多方案存档槽（方便对比不同平衡方案）</h3>
+        <div class="slots-grid">
+          ${[0, 1, 2].map(idx => {
+            const sl = saveSlots[idx];
+            return `
+              <div class="slot-box">
+                <div class="slot-title">方案槽位 #${idx + 1}</div>
+                <div class="slot-meta">${sl ? `保存于 ${esc(sl.savedAt)} · ${sl.modCount}处改动` : "（空槽位）"}</div>
+                <div class="slot-btns">
+                  <button class="btn-action primary" data-slot-save="${idx}">💾 存入此槽</button>
+                  ${sl ? `<button class="btn-action" data-slot-load="${idx}">📂 读取</button>` : ""}
+                </div>
+              </div>
+            `;
+          }).join("")}
+        </div>
+
+        <h3 class="section-title" style="margin:20px 0 10px;">📲 跨设备同步（手机 ↔ 电脑一键互传）</h3>
+        <div class="sync-actions-grid">
+          <button class="btn-big-cta play-faction" id="btnCopyShareJson">
+            📋 一键复制存档代码 (发微信/备忘录)
+          </button>
+          <button class="btn-big-cta add-unit" id="btnCopyMdReport">
+            📝 复制 Markdown 修改清单 (发给 AI)
+          </button>
+          <button class="btn-action" id="btnDownloadJson">💾 下载 JSON 文件</button>
+          <label class="btn-action" style="cursor:pointer;justify-content:center;">
+            📂 选择 JSON 文件导入
+            <input type="file" id="inputImportJsonFile" accept=".json" style="display:none;" />
+          </label>
+          <button class="btn-action" id="btnDownloadMd">📥 下载 .md 报告</button>
+          <button class="btn-action" id="btnResetAllData" style="color:#fda4af;border-color:rgba(244,63,94,0.4);">🗑️ 恢复出厂默认</button>
+        </div>
+
+        <div class="paste-import-box">
+          <label>📥 粘贴存档代码直接导入（在手机上粘贴刚才复制的 JSON 代码）：</label>
+          <textarea id="pasteJsonArea" rows="3" placeholder="在此粘贴完整的 JSON 存档代码..."></textarea>
+          <button class="btn-action primary" id="btnApplyPastedJson" style="margin-top:8px;">✅ 立即解析并导入存档</button>
+        </div>
+      </section>
+
+      <section class="summary-panel" style="margin-top:18px;">
+        <h3 class="section-title" style="margin-bottom:10px;">📊 实时生成的五国修改与新增单位清单预览</h3>
+        <pre class="md-preview">${esc(md)}</pre>
+      </section>
+    `;
+  }
+
+  function bindSyncEvents() {
+    document.querySelectorAll("[data-slot-save]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const idx = Number(btn.getAttribute("data-slot-save"));
+        const stats = countGlobalStats();
+        saveSlots[idx] = {
+          savedAt: new Date().toLocaleString("zh-CN", { hour12: false }),
+          modCount: stats.actionCount,
+          state: JSON.parse(JSON.stringify(reviewState))
+        };
+        localStorage.setItem(SLOTS_KEY, JSON.stringify(saveSlots));
+        renderWorkbench();
+        showToast(`💾 已保存当前配置到 方案槽位 #${idx + 1}`);
+      });
+    });
+
+    document.querySelectorAll("[data-slot-load]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const idx = Number(btn.getAttribute("data-slot-load"));
+        const sl = saveSlots[idx];
+        if (!sl || !sl.state) return;
+        reviewState = JSON.parse(JSON.stringify(sl.state));
+        schedulePersist();
+        renderWorkbench();
+        showToast(`📂 已加载 方案槽位 #${idx + 1}`);
+      });
+    });
+
+    document.getElementById("btnCopyShareJson")?.addEventListener("click", async () => {
+      const raw = JSON.stringify(reviewState);
+      try {
+        await navigator.clipboard.writeText(raw);
+        showToast("✅ 已复制完整存档代码！可直接粘贴到手机/电脑同步");
+      } catch (_) {
+        const area = document.getElementById("pasteJsonArea");
+        if (area) { area.value = raw; area.select(); }
+        showToast("已填入下方文本框，请长按全选复制");
+      }
+    });
+
+    document.getElementById("btnCopyMdReport")?.addEventListener("click", async () => {
+      const md = buildMarkdownReport();
+      try {
+        await navigator.clipboard.writeText(md);
+        showToast("✅ 已复制 Markdown 修改清单！可直接发给 AI 同步进 Unity");
+      } catch (_) {
+        showToast("请长按下方预览框复制");
+      }
+    });
+
+    document.getElementById("btnDownloadJson")?.addEventListener("click", () => {
+      downloadBlob(JSON.stringify(reviewState, null, 2), "severed_tide_cards_save.json", "application/json;charset=utf-8");
+    });
+
+    document.getElementById("btnDownloadMd")?.addEventListener("click", () => {
+      downloadBlob(buildMarkdownReport(), "五国卡牌修改与新增清单.md", "text/markdown;charset=utf-8");
+    });
+
+    document.getElementById("inputImportJsonFile")?.addEventListener("change", ev => {
+      const file = ev.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => importJsonString(String(reader.result));
+      reader.readAsText(file, "utf-8");
+      ev.target.value = "";
+    });
+
+    document.getElementById("btnApplyPastedJson")?.addEventListener("click", () => {
+      const raw = document.getElementById("pasteJsonArea")?.value?.trim();
+      if (!raw) { showToast("请先粘贴 JSON 存档内容"); return; }
+      importJsonString(raw);
+    });
+
+    document.getElementById("btnResetAllData")?.addEventListener("click", () => {
+      if (!confirm("确定清空所有改卡数值与自定义新增单位，恢复五国初始数据吗？")) return;
+      reviewState = {
+        version: "3.0-mobile-sim",
+        factionNotes: {},
+        itemEdits: {},
+        customCards: {},
+        settings: { useEditedInSim: true, allowFlexDeck: true }
+      };
+      schedulePersist();
+      renderWorkbench();
+      showToast("↺ 已恢复全部出厂默认设置");
+    });
+  }
+
+  function importJsonString(raw) {
+    try {
+      const parsed = JSON.parse(raw);
+      if (!parsed || typeof parsed !== "object") throw new Error("内容不是有效对象");
+      reviewState = Object.assign({
+        version: "3.0-mobile-sim",
+        factionNotes: {},
+        itemEdits: {},
+        customCards: {},
+        settings: { useEditedInSim: true, allowFlexDeck: true }
+      }, parsed);
+      schedulePersist();
+      renderWorkbench();
+      showToast("✅ 存档导入成功！所有修改与新单位已就绪");
+    } catch (err) {
+      alert("存档代码格式有误：" + err.message);
+    }
+  }
+
+  // ==================== 手机友好的带 [-]/[+] 步进器抽屉编辑器 ====================
+  function findItemInFaction(faction, group, itemId) {
+    if (group === "skill") return faction.skills.find(x => x.id === itemId);
+    if (group === "trait") return faction.traits.find(x => x.id === itemId);
+    if (group === "hq_build") return faction.hqBuildings.find(x => x.id === itemId);
+    return getAllCardsForFaction(faction).find(x => x.id === itemId);
+  }
+
+  function renderNumberStepperField(label, field, curVal, baseVal, min = 0, max = 40) {
+    const displayVal = curVal === null || curVal === undefined ? "" : curVal;
+    return `
+      <div class="stepper-card">
+        <div class="stepper-lbl">${esc(label)} <span class="base-hint">(原:${esc(baseVal ?? "—")})</span></div>
+        <div class="stepper-ctrl">
+          <button type="button" class="step-btn" data-step-target="${field}" data-step-delta="-1" data-min="${min}" data-max="${max}">−</button>
+          <input type="number" class="step-num-input" data-ov-field="${field}" min="${min}" max="${max}" value="${esc(displayVal)}" placeholder="—" />
+          <button type="button" class="step-btn" data-step-target="${field}" data-step-delta="1" data-min="${min}" data-max="${max}">+</button>
+        </div>
+      </div>
+    `;
+  }
+
+  function openDrawer(factionKey, group, itemId) {
+    const faction = getFaction(factionKey);
+    const item = findItemInFaction(faction, group, itemId);
+    if (!item) return;
+
+    ui.drawerItemKey = { factionKey, group, itemId };
+    const ed = ensureEdit(itemId);
+    const isCard = group === "card";
+    const isUnitOrHero = isCard && (item.kind === "unit" || item.kind === "hero");
+    const isBuildingCard = isCard && item.kind === "building";
+    const isSpellCard = isCard && (item.kind === "spell" || item.kind === "awakening");
+    const isTrait = group === "trait";
+    const isHqBuild = group === "hq_build";
+
+    document.getElementById("drawerCategoryLabel").textContent =
+      `${faction.name} · ${isCard ? (item.slot + " " + item.subRole) : group === "skill" ? "指挥官/总部技能" : isTrait ? "阵营专属词条" : "大本营直建科技"}`;
+    document.getElementById("drawerItemTitle").textContent = effectiveVal(item, "name");
+
+    const curTraits = isCard ? getEffectiveTraits(item) : [];
+    const curSpell = ed.simSpell || item.simSpell || { template: "dmg_single", power: 4, range: 4 };
+
+    const body = document.getElementById("drawerBody");
+    body.innerHTML = `
+      <!-- 1. 名称与基础属性 -->
+      <div class="form-field">
+        <label>名称（修改后在卡表与模拟战场同步显示）</label>
+        <input type="text" data-ov-field="name" value="${esc(effectiveVal(item, "name"))}" />
+      </div>
+
+      <!-- 2. 大号触控步进器面板（手机免键盘秒调数值！） -->
+      ${!isTrait ? `
+        <div class="drawer-section-box">
+          <div class="drawer-sec-title">🎛️ 核心数值微调（点按 − / + 即时保存并在实战生效）</div>
+          <div class="stepper-grid">
+            ${renderNumberStepperField("💰 费用 Cost", "cost", effectiveVal(item, "cost"), item.cost, 0, 20)}
+            ${isCard ? renderNumberStepperField("🃏 编入牌组张数", "count", effectiveVal(item, "count"), item.count, 0, 6) : ""}
+            ${isCard ? renderNumberStepperField("🔥 超限费(0=无)", "overdriveCost", effectiveVal(item, "overdriveCost") || 0, item.overdriveCost || 0, 0, 20) : ""}
+            ${(isUnitOrHero || isBuildingCard || isHqBuild) ? renderNumberStepperField("❤️ 生命 HP", "hp", effectiveVal(item, "hp"), item.hp, 1, 60) : ""}
+            ${(isUnitOrHero || isBuildingCard) ? renderNumberStepperField("⚔️ 攻击 ATK", "atk", effectiveVal(item, "atk"), item.atk, 0, 30) : ""}
+            ${(isUnitOrHero || isBuildingCard || isHqBuild) ? renderNumberStepperField("🛡️ 护甲 ARM", "arm", effectiveVal(item, "arm"), item.arm, 0, 10) : ""}
+            ${isUnitOrHero ? renderNumberStepperField("👟 移动力 MOV", "mov", effectiveVal(item, "mov"), item.mov, 0, 10) : ""}
+            ${(isCard && !isBuildingCard) || (isBuildingCard && (item.atk || effectiveVal(item, "atk"))) ? renderNumberStepperField("🎯 射程 RNG", "rng", effectiveVal(item, "rng"), item.rng, 0, 99) : ""}
+          </div>
+
+          ${isCard ? `
+            <div class="form-grid" style="margin-top:10px;">
+              <div class="form-field">
+                <label>科技等级</label>
+                <select data-ov-field="techTier">
+                  ${["T0", "T1", "T2", "奇谋"].map(t => `<option value="${t}" ${effectiveVal(item, "techTier") === t ? "selected" : ""}>${t}</option>`).join("")}
+                </select>
+              </div>
+              ${(isBuildingCard || isHqBuild) ? `
+                <div class="form-field">
+                  <label>电力 (+4 / -1 / -2)</label>
+                  <input type="text" data-ov-field="power" value="${esc(effectiveVal(item, "power") ?? "")}" placeholder="+4 或 -1" />
+                </div>
+              ` : ""}
+              <div class="form-field span-2">
+                <label>生产建筑 / 释放前置</label>
+                <input type="text" data-ov-field="prereq" value="${esc(effectiveVal(item, "prereq"))}" />
+              </div>
+            </div>
+          ` : ""}
+        </div>
+      ` : ""}
+
+      <!-- 3. 实战生效词条点选器（让改卡与新增单位真正拥有游戏机制！） -->
+      ${isUnitOrHero ? `
+        <div class="drawer-section-box">
+          <div class="drawer-sec-title">⚡ 战场生效机制词条（点选后在【模拟实战】中真实触发！）</div>
+          <div class="sim-traits-picker">
+            ${MAPS_TRAITS.executableTraits.map(tr => {
+              const on = curTraits.includes(tr.id);
+              return `
+                <button type="button" class="trait-toggle-chip ${on ? "active" : ""}" data-toggle-sim-trait="${tr.id}" title="${esc(tr.desc)}">
+                  ${esc(tr.label)}
+                </button>
+              `;
+            }).join("")}
+          </div>
+        </div>
+      ` : ""}
+
+      <!-- 自定义奇谋结算配置 -->
+      ${(isSpellCard && item.isUserAdded) ? `
+        <div class="drawer-section-box">
+          <div class="drawer-sec-title">✨ 自定义奇谋实战结算逻辑</div>
+          <div class="form-grid">
+            <div class="form-field span-2">
+              <label>结算模板</label>
+              <select id="customSpellTplSelect">
+                ${MAPS_TRAITS.executableSpellTemplates.map(tp => `<option value="${tp.id}" ${curSpell.template === tp.id ? "selected" : ""}>${esc(tp.label)}</option>`).join("")}
+              </select>
+            </div>
+            <div class="form-field">
+              <label>技能威力数值 (伤害/治疗/加攻)</label>
+              <input type="number" id="customSpellPowerInput" min="1" max="20" value="${esc(curSpell.power || 4)}" />
+            </div>
+          </div>
+        </div>
+      ` : ""}
+
+      <!-- 4. 效果描述与改进批注 -->
+      <div class="form-field">
+        <label>${isTrait ? "词条规则描述" : "卡牌技能与效果说明文案"}</label>
+        <textarea rows="3" data-ov-field="${isTrait ? "desc" : "effect"}">${esc(effectiveVal(item, isTrait ? "desc" : "effect"))}</textarea>
+      </div>
+
+      ${item.activeSkill ? `
+        <div class="form-field">
+          <label style="color:var(--gold);">★ 英雄主动技【${esc(item.activeSkill.name)}】描述</label>
+          <textarea rows="2" id="drawerActiveDescInput">${esc(ed.overrides?.activeDesc || item.activeSkill.desc)}</textarea>
+        </div>
+      ` : ""}
+
+      <div class="form-field">
+        <label style="color:var(--gold);">📝 设计改进批注 / 备忘（会自动汇总进修改清单）</label>
+        <textarea id="drawerNoteInput" rows="2" placeholder="写下调整理由或测试感受...">${esc(ed.note || "")}</textarea>
+      </div>
+    `;
+
+    // 绑定步进器按钮
+    body.querySelectorAll("[data-step-target]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const field = btn.getAttribute("data-step-target");
+        const delta = Number(btn.getAttribute("data-step-delta"));
+        const min = Number(btn.getAttribute("data-min"));
+        const max = Number(btn.getAttribute("data-max"));
+        const inp = body.querySelector(`[data-ov-field="${field}"]`);
+        if (!inp) return;
+        const baseNum = inp.value === "" ? 0 : Number(inp.value);
+        const next = Math.max(min, Math.min(max, baseNum + delta));
+        inp.value = String(next);
+        inp.dispatchEvent(new Event("input"));
+      });
+    });
+
+    // 绑定字段输入
+    body.querySelectorAll("[data-ov-field]").forEach(inp => {
+      inp.addEventListener("input", () => {
+        const fName = inp.getAttribute("data-ov-field");
+        let val = inp.value;
+        if (inp.type === "number" && val !== "") val = Number(val);
+        if (item.isUserAdded) {
+          item[fName] = val;
+        } else if (String(val) === String(item[fName] ?? "")) {
+          delete ed.overrides[fName];
+        } else {
+          ed.overrides[fName] = val;
+          if (ed.status === "pending") ed.status = "adjust";
+        }
+        document.getElementById("drawerItemTitle").textContent = effectiveVal(item, "name");
+        schedulePersist();
+        if (ui.mainMode !== "sim") renderWorkbench();
+      });
+    });
+
+    // 绑定实战机制词条切换
+    body.querySelectorAll("[data-toggle-sim-trait]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const tid = btn.getAttribute("data-toggle-sim-trait");
+        const list = getEffectiveTraits(item);
+        const idx = list.indexOf(tid);
+        if (idx >= 0) list.splice(idx, 1);
+        else list.push(tid);
+        if (item.isUserAdded) {
+          item.simTraits = list;
+        } else {
+          ed.simTraits = list;
+          if (ed.status === "pending") ed.status = "adjust";
+        }
+        btn.classList.toggle("active", list.includes(tid));
+        schedulePersist();
+        if (ui.mainMode !== "sim") renderWorkbench();
+      });
+    });
+
+    // 绑定自定义奇谋配置
+    const tplSel = document.getElementById("customSpellTplSelect");
+    const powInp = document.getElementById("customSpellPowerInput");
+    if (tplSel && powInp) {
+      const syncSpell = () => {
+        const cfg = { template: tplSel.value, power: Number(powInp.value || 4), range: Number(effectiveVal(item, "rng") || 4) };
+        item.simSpell = cfg;
+        ed.simSpell = cfg;
+        schedulePersist();
+      };
+      tplSel.addEventListener("change", syncSpell);
+      powInp.addEventListener("input", syncSpell);
+    }
+
+    const noteInp = document.getElementById("drawerNoteInput");
+    if (noteInp) {
+      noteInp.addEventListener("input", () => {
+        ed.note = noteInp.value;
+        if (noteInp.value.trim() && ed.status === "pending") ed.status = "adjust";
+        schedulePersist();
+      });
+    }
+
+    const actInp = document.getElementById("drawerActiveDescInput");
+    if (actInp && item.activeSkill) {
+      actInp.addEventListener("input", () => {
+        ed.overrides.activeDesc = actInp.value;
+        schedulePersist();
+      });
+    }
+
+    document.getElementById("drawerBackdrop").classList.add("open");
+    const drw = document.getElementById("inspectorDrawer");
+    drw.classList.add("open");
+    drw.setAttribute("aria-hidden", "false");
+  }
+
+  function closeDrawer() {
+    document.getElementById("drawerBackdrop")?.classList.remove("open");
+    const drw = document.getElementById("inspectorDrawer");
+    drw?.classList.remove("open");
+    drw?.setAttribute("aria-hidden", "true");
+    ui.drawerItemKey = null;
+  }
+
+  // ==================== ➕ 手机极简「新增自定义单位 / 卡牌」向导弹窗 ====================
+  function openNewUnitWizard(defaultFactionKey) {
+    const modal = document.getElementById("newUnitModal");
+    const body = document.getElementById("newUnitModalBody");
+    if (!modal || !body) return;
+
+    let draft = {
+      factionKey: defaultFactionKey || ui.activeFaction || "GDI",
+      roleType: "infantry", // infantry | vehicle | hero | building | spell
+      name: "",
+      rarity: "rare",
+      techTier: "T1",
+      cost: 3,
+      count: 2,
+      hp: 9,
+      atk: 4,
+      arm: 1,
+      mov: 3,
+      rng: 2,
+      power: "",
+      art: MAPS_TRAITS.artPresets[0].path,
+      simTraits: ["rapid1"],
+      spellTemplate: "dmg_single",
+      spellPower: 4,
+      effect: ""
+    };
+
+    const rolePresets = {
+      infantry: { label: "🪖 步兵班组", kind: "unit", subRole: "自定义步兵", cost: 2, hp: 8, atk: 4, arm: 1, mov: 3, rng: 2, count: 2, rarity: "common", tier: "T1", artIdx: 0 },
+      vehicle:  { label: "🚜 载具/机甲", kind: "unit", subRole: "自定义载具", cost: 4, hp: 12, atk: 5, arm: 2, mov: 3, rng: 2, count: 2, rarity: "rare", tier: "T1", artIdx: 6 },
+      hero:     { label: "★ 传说英雄", kind: "hero", subRole: "自定义英雄", cost: 5, hp: 12, atk: 6, arm: 2, mov: 4, rng: 2, count: 1, rarity: "legendary", tier: "T1", artIdx: 1 },
+      building: { label: "🏰 防御塔/工事", kind: "building", subRole: "自定义工事", cost: 3, hp: 10, atk: 5, arm: 1, mov: 0, rng: 3, power: "-1", count: 2, rarity: "rare", tier: "T1", artIdx: 17 },
+      spell:    { label: "⚡ 战术奇谋", kind: "spell", subRole: "自定义奇谋", cost: 2, hp: null, atk: 0, arm: 0, mov: 0, rng: 4, count: 2, rarity: "rare", tier: "奇谋", artIdx: 19 }
+    };
+
+    function renderWizard() {
+      const f = getFaction(draft.factionKey);
+      const isSpell = draft.roleType === "spell";
+      const isBld = draft.roleType === "building";
+
+      body.innerHTML = `
+        <!-- 步骤1：所属国家与兵种大类 -->
+        <div class="wiz-group">
+          <label class="wiz-label">1. 选择所属阵营与单位类型</label>
+          <div class="wiz-pills">
+            ${DATA.factions.map(fac => `
+              <button type="button" class="wiz-pill ${draft.factionKey === fac.key ? "active" : ""}" data-wiz-fac="${fac.key}">
+                ${esc(fac.name)}
+              </button>
+            `).join("")}
+          </div>
+          <div class="wiz-pills" style="margin-top:8px;">
+            ${Object.entries(rolePresets).map(([rk, rp]) => `
+              <button type="button" class="wiz-pill ${draft.roleType === rk ? "active" : ""}" data-wiz-role="${rk}">
+                ${esc(rp.label)}
+              </button>
+            `).join("")}
+          </div>
+        </div>
+
+        <!-- 步骤2：名称与外观图标 -->
+        <div class="wiz-group">
+          <label class="wiz-label">2. 输入新单位名称 & 点选图标</label>
+          <input type="text" id="wizNameInput" class="wiz-text-input" placeholder="例如：${esc(f.name)}重装突击排 / 电磁狙击车..." value="${esc(draft.name)}" />
+          <div class="art-picker-strip">
+            ${MAPS_TRAITS.artPresets.map(ap => `
+              <button type="button" class="art-pick-btn ${draft.art === ap.path ? "selected" : ""}" data-wiz-art="${esc(ap.path)}" title="${esc(ap.label)}">
+                <img src="${esc(ap.path)}" alt="${esc(ap.label)}" />
+              </button>
+            `).join("")}
+          </div>
+        </div>
+
+        <!-- 步骤3：触控步进调数值 -->
+        <div class="wiz-group">
+          <label class="wiz-label">3. 设定费用、牌组携带张数与面板数值</label>
+          <div class="stepper-grid">
+            ${wizStepper("💰 费用", "cost", draft.cost, 0, 15)}
+            ${wizStepper("🃏 编入张数", "count", draft.count, 0, 4)}
+            ${!isSpell ? wizStepper("❤️ 生命 HP", "hp", draft.hp, 1, 45) : ""}
+            ${!isSpell ? wizStepper("⚔️ 攻击 ATK", "atk", draft.atk, 0, 25) : ""}
+            ${!isSpell ? wizStepper("🛡️ 护甲 ARM", "arm", draft.arm, 0, 8) : ""}
+            ${(!isSpell && !isBld) ? wizStepper("👟 移动 MOV", "mov", draft.mov, 1, 8) : ""}
+            ${wizStepper("🎯 射程 RNG", "rng", draft.rng, 0, 12)}
+          </div>
+          <div class="wiz-pills" style="margin-top:8px;">
+            ${["T0", "T1", "T2", "奇谋"].map(t => `
+              <button type="button" class="wiz-pill ${draft.techTier === t ? "active" : ""}" data-wiz-tier="${t}">科技: ${t}</button>
+            `).join("")}
+          </div>
+        </div>
+
+        <!-- 步骤4：点选实战机制词条 -->
+        ${(!isSpell && !isBld) ? `
+          <div class="wiz-group">
+            <label class="wiz-label">4. 点选实战技能词条（可多选，进入模拟战直接生效！）</label>
+            <div class="sim-traits-picker">
+              ${MAPS_TRAITS.executableTraits.map(tr => `
+                <button type="button" class="trait-toggle-chip ${draft.simTraits.includes(tr.id) ? "active" : ""}" data-wiz-trait="${tr.id}">
+                  ${esc(tr.label)}
+                </button>
+              `).join("")}
+            </div>
+          </div>
+        ` : ""}
+
+        ${isSpell ? `
+          <div class="wiz-group">
+            <label class="wiz-label">4. 选择奇谋实战效果模板</label>
+            <div class="wiz-pills">
+              ${MAPS_TRAITS.executableSpellTemplates.map(tp => `
+                <button type="button" class="wiz-pill ${draft.spellTemplate === tp.id ? "active" : ""}" data-wiz-sp-tpl="${tp.id}">
+                  ${esc(tp.label)}
+                </button>
+              `).join("")}
+            </div>
+            <div style="margin-top:8px;">
+              ${wizStepper("✨ 奇谋威力数值 (伤害/治疗/加攻)", "spellPower", draft.spellPower, 1, 15)}
+            </div>
+          </div>
+        ` : ""}
+
+        <div class="wiz-group">
+          <label class="wiz-label">5. 补充技能说明文案（选填，留空将根据词条自动生成）</label>
+          <textarea id="wizEffectInput" rows="2" class="wiz-text-input" placeholder="可自由填写效果说明，或留空自动生成...">${esc(draft.effect)}</textarea>
+        </div>
+      `;
+
+      // 绑定向导交互
+      body.querySelector("#wizNameInput")?.addEventListener("input", e => { draft.name = e.target.value; });
+      body.querySelector("#wizEffectInput")?.addEventListener("input", e => { draft.effect = e.target.value; });
+
+      body.querySelectorAll("[data-wiz-fac]").forEach(b => b.addEventListener("click", () => {
+        draft.factionKey = b.getAttribute("data-wiz-fac");
+        renderWizard();
+      }));
+
+      body.querySelectorAll("[data-wiz-role]").forEach(b => b.addEventListener("click", () => {
+        const rk = b.getAttribute("data-wiz-role");
+        const p = rolePresets[rk];
+        draft.roleType = rk;
+        draft.cost = p.cost; draft.hp = p.hp; draft.atk = p.atk; draft.arm = p.arm;
+        draft.mov = p.mov; draft.rng = p.rng; draft.count = p.count;
+        draft.rarity = p.rarity; draft.techTier = p.tier;
+        draft.power = p.power || "";
+        draft.art = MAPS_TRAITS.artPresets[p.artIdx].path;
+        renderWizard();
+      }));
+
+      body.querySelectorAll("[data-wiz-art]").forEach(b => b.addEventListener("click", () => {
+        draft.art = b.getAttribute("data-wiz-art");
+        renderWizard();
+      }));
+
+      body.querySelectorAll("[data-wiz-tier]").forEach(b => b.addEventListener("click", () => {
+        draft.techTier = b.getAttribute("data-wiz-tier");
+        renderWizard();
+      }));
+
+      body.querySelectorAll("[data-wiz-step]").forEach(b => b.addEventListener("click", () => {
+        const field = b.getAttribute("data-wiz-step");
+        const delta = Number(b.getAttribute("data-delta"));
+        const min = Number(b.getAttribute("data-min"));
+        const max = Number(b.getAttribute("data-max"));
+        draft[field] = Math.max(min, Math.min(max, Number(draft[field] || 0) + delta));
+        renderWizard();
+      }));
+
+      body.querySelectorAll("[data-wiz-trait]").forEach(b => b.addEventListener("click", () => {
+        const tid = b.getAttribute("data-wiz-trait");
+        const idx = draft.simTraits.indexOf(tid);
+        if (idx >= 0) draft.simTraits.splice(idx, 1);
+        else draft.simTraits.push(tid);
+        renderWizard();
+      }));
+
+      body.querySelectorAll("[data-wiz-sp-tpl]").forEach(b => b.addEventListener("click", () => {
+        draft.spellTemplate = b.getAttribute("data-wiz-sp-tpl");
+        renderWizard();
+      }));
+    }
+
+    function wizStepper(label, field, val, min, max) {
+      return `
+        <div class="stepper-card">
+          <div class="stepper-lbl">${esc(label)}</div>
+          <div class="stepper-ctrl">
+            <button type="button" class="step-btn" data-wiz-step="${field}" data-delta="-1" data-min="${min}" data-max="${max}">−</button>
+            <span class="wiz-step-val">${val}</span>
+            <button type="button" class="step-btn" data-wiz-step="${field}" data-delta="1" data-min="${min}" data-max="${max}">+</button>
+          </div>
+        </div>
+      `;
+    }
+
+    renderWizard();
+    modal.classList.add("open");
+
+    const confirmBtn = document.getElementById("btnConfirmCreateUnit");
+    confirmBtn.onclick = () => {
+      const f = getFaction(draft.factionKey);
+      if (!reviewState.customCards[f.key]) reviewState.customCards[f.key] = [];
+      const idx = reviewState.customCards[f.key].length + 1;
+      const p = rolePresets[draft.roleType];
+      const finalName = draft.name.trim() || `${f.name}${p.subRole}#${idx}`;
+
+      const traitLabels = draft.simTraits.map(tid => {
+        const found = MAPS_TRAITS.executableTraits.find(x => x.id === tid);
+        return found ? found.label.replace(/^[^\s]+\s/, "") : tid;
+      });
+
+      let autoEffect = draft.effect.trim();
+      if (!autoEffect) {
+        if (draft.roleType === "spell") {
+          const tp = MAPS_TRAITS.executableSpellTemplates.find(x => x.id === draft.spellTemplate);
+          autoEffect = `${tp ? tp.desc : "战术指令"}（威力数值：${draft.spellPower}）。`;
+        } else if (traitLabels.length > 0) {
+          autoEffect = `实战词条：【${traitLabels.join("】【")}】。玩家自定义新增${p.subRole}。`;
+        } else {
+          autoEffect = `玩家自定义新增${p.subRole}，可直接编入卡组在模拟沙盘中出战。`;
+        }
+      }
+
+      const prereq = draft.roleType === "infantry" ? `需兵营${draft.techTier === "T2" ? "+T2科技" : ""}`
+                   : draft.roleType === "vehicle" ? `需重工${draft.techTier === "T2" ? "+T2科技" : ""}`
+                   : draft.roleType === "hero" ? `需兵营或重工 · 传说唯一`
+                   : draft.roleType === "building" ? "己方建筑相邻空地"
+                   : "无建筑与电力前置";
+
+      const newId = `${f.key}_CUSTOM_${Date.now()}`;
+      const newCard = {
+        id: newId,
+        slot: `#新${idx}`,
+        inDefaultDeck: false,
+        isUserAdded: true,
+        kind: p.kind,
+        subRole: p.subRole,
+        rarity: draft.rarity,
+        count: draft.count,
+        maxCount: draft.roleType === "hero" ? 1 : 3,
+        name: finalName,
+        subtitle: "玩家自定义新增",
+        cost: draft.cost,
+        overdriveCost: 0,
+        techTier: draft.techTier,
+        prereq,
+        power: draft.roleType === "building" ? "-1" : "",
+        hp: draft.roleType === "spell" ? null : draft.hp,
+        atk: draft.roleType === "spell" ? null : draft.atk,
+        arm: draft.roleType === "spell" ? null : draft.arm,
+        mov: (draft.roleType === "spell" || draft.roleType === "building") ? null : draft.mov,
+        rng: draft.rng,
+        keywords: traitLabels.length ? traitLabels : ["自定义新增"],
+        simTraits: [...draft.simTraits],
+        simSpell: draft.roleType === "spell" ? { template: draft.spellTemplate, power: draft.spellPower, range: draft.rng } : null,
+        effect: autoEffect,
+        activeSkill: draft.roleType === "hero" ? {
+          name: "战术爆发指令",
+          cost: 2,
+          cd: 2,
+          range: Math.max(2, draft.rng),
+          desc: "对射程内敌方目标造成 4 点无视护甲伤害，并为自身恢复 2 HP。"
+        } : null,
+        changeBadge: "玩家新增",
+        art: draft.art
+      };
+
+      reviewState.customCards[f.key].push(newCard);
+      ui.activeFaction = f.key;
+      ui.categoryFilter = "all";
+      schedulePersist();
+      modal.classList.remove("open");
+      if (ui.mainMode !== "cards") setMainMode("cards", f.key);
+      else renderWorkbench();
+      showToast(`🎉 已创建【${finalName}】并编入 ${draft.count} 张！可立即开战测试`);
+    };
+  }
+
+  // ==================== 生成结构化 Markdown 报告 ====================
+  function buildMarkdownReport() {
+    const lines = [];
+    const nowStr = new Date().toLocaleString("zh-CN", { hour12: false });
+    const stats = countGlobalStats();
+
+    lines.push("# 《深渊：断潮》五国 30 张战术牌组 · 验收修改与新增单位清单");
+    lines.push("");
+    lines.push(`> 生成时间：${nowStr} ｜ 待同步改动：**${stats.actionCount}** 处 ｜ 玩家新增单位：**${stats.customUnitCount}** 个`);
+    lines.push("");
+
+    let any = false;
+    for (const f of DATA.factions) {
+      const fNote = (reviewState.factionNotes[f.key] || "").trim();
+      const allItems = [
+        ...f.skills.map(x => ({ ...x, _cat: "技能" })),
+        ...f.traits.map(x => ({ ...x, _cat: "词条" })),
+        ...f.hqBuildings.map(x => ({ ...x, _cat: "基地科技" })),
+        ...getAllCardsForFaction(f).map(x => ({ ...x, _cat: x.subRole || "卡牌" }))
+      ];
+      const changed = allItems.filter(it => isItemNeedingAction(it) || it.isUserAdded);
+      if (!fNote && changed.length === 0) continue;
+      any = true;
+
+      const tele = computeDeckTelemetry(f);
+      lines.push(`## ${f.name}（${f.fullName} · 当前牌组 ${tele.totalCards} 张 / 均费 ${tele.avgCost}）`);
+      if (fNote) lines.push(`- **阵营总体备注**：${fNote}`);
+      lines.push("");
+
+      for (const it of changed) {
+        const ed = getEdit(it.id);
+        const curName = effectiveVal(it, "name");
+        lines.push(`### [${it.isUserAdded ? "➕玩家新增" : (it.slot || it._cat)}] **${curName}**`);
+        const checkFields = [
+          ["cost", "费用"], ["overdriveCost", "超限费"], ["count", "张数"],
+          ["techTier", "科技"], ["power", "电力"], ["hp", "HP"],
+          ["atk", "ATK"], ["arm", "ARM"], ["mov", "MOV"], ["rng", "RNG"]
+        ];
+        const diffs = [];
+        for (const [fk, lbl] of checkFields) {
+          if (it.isUserAdded && effectiveVal(it, fk) !== null && effectiveVal(it, fk) !== "" && effectiveVal(it, fk) !== undefined) {
+            diffs.push(`${lbl}: \`${effectiveVal(it, fk)}\``);
+          } else if (isFieldModified(it, fk)) {
+            diffs.push(`${lbl}: \`${it[fk] ?? "无"}\` → **\`${effectiveVal(it, fk)}\`**`);
+          }
+        }
+        if (diffs.length) lines.push(`- **数值规格**：${diffs.join(" ｜ ")}`);
+        if (it.isUserAdded || Array.isArray(ed.simTraits)) {
+          const trs = getEffectiveTraits(it);
+          if (trs.length) lines.push(`- **实战词条**：\`${trs.join(", ")}\``);
+        }
+        if (it.isUserAdded || isFieldModified(it, "effect")) {
+          lines.push(`- **效果说明**：${effectiveVal(it, "effect")}`);
+        }
+        if (ed.note && ed.note.trim()) {
+          lines.push(`- **备注建议**：${ed.note.trim()}`);
+        }
+        lines.push("");
+      }
+    }
+
+    if (!any) {
+      lines.push("> 当前尚未修改任何卡牌或新增单位。你可以在【改卡与新增】标签页直接调整数值、点选词条或新增自定义单位！");
+    }
+    return lines.join("\n");
+  }
+
+  function downloadBlob(content, filename, mime) {
+    const blob = new Blob([content], { type: mime });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 500);
+  }
+
+  // ==================== 全局事件初始化 ====================
+  function initGlobalEvents() {
+    document.querySelectorAll("[data-nav-mode]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        setMainMode(btn.getAttribute("data-nav-mode"));
+      });
+    });
+
+    document.getElementById("btnCloseDrawer")?.addEventListener("click", closeDrawer);
+    document.getElementById("drawerBackdrop")?.addEventListener("click", closeDrawer);
+    document.getElementById("btnResetItem")?.addEventListener("click", () => {
+      if (!ui.drawerItemKey) return;
+      const { factionKey, group, itemId } = ui.drawerItemKey;
+      delete reviewState.itemEdits[itemId];
+      schedulePersist();
+      openDrawer(factionKey, group, itemId);
+      if (ui.mainMode !== "sim") renderWorkbench();
+      showToast("↺ 已恢复此项默认数值");
+    });
+
+    document.getElementById("btnCloseNewUnitModal")?.addEventListener("click", () => {
+      document.getElementById("newUnitModal")?.classList.remove("open");
+    });
+
+    document.addEventListener("keydown", ev => {
+      if (ev.key === "Escape") {
+        closeDrawer();
+        document.getElementById("newUnitModal")?.classList.remove("open");
+      }
+    });
+  }
+
+  window.ST_WORKBENCH = {
+    getFaction,
+    getEffectiveFactionSpec,
+    getReviewState: () => reviewState,
+    setMainMode,
+    openDrawer,
+    openNewUnitWizard,
+    showToast,
+    init: () => {
+      initGlobalEvents();
+      loadInitialState();
+    }
+  };
+})();

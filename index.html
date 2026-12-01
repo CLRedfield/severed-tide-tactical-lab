@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#0b0f17" />
+  <link rel="icon" href="./assets/logo_mark.png" />
+  <title>《深渊：断潮》战术模拟沙盘 & 五国改卡工坊</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- 顶部导航与状态栏（桌面全量展示，手机端自动精简为单行） -->
+  <header class="top-header compact-app-header">
+    <div class="brand-group">
+      <img class="brand-logo" src="./assets/logo_mark.png" alt="Logo" onerror="this.style.display='none'" />
+      <div>
+        <div class="brand-title">《深渊：断潮》战术模拟 & 改卡实验室</div>
+        <div class="brand-sub">
+          <span class="save-pill">🟢 本机实时自动保存</span>
+          <span id="headerStatusSub">五国 30 张非对称机制全量就绪</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- 桌面端顶栏四模式切换器 -->
+    <nav class="desktop-mode-nav">
+      <button type="button" class="mode-nav-btn active" data-nav-mode="sim">⚔️ 模拟实战 (AI对战)</button>
+      <button type="button" class="mode-nav-btn" data-nav-mode="cards">
+        🛠️ 改卡与新增单位 <span class="count-badge" id="navModBadge" style="display:none;">0</span>
+      </button>
+      <button type="button" class="mode-nav-btn" data-nav-mode="skills">🏛️ 阵营技能与科技</button>
+      <button type="button" class="mode-nav-btn" data-nav-mode="sync">💾 保存与跨端同步</button>
+    </nav>
+  </header>
+
+  <!-- 视图 1：六角战棋实战模拟沙盘（默认主页） -->
+  <section id="simRootView" class="sim-root-container"></section>
+
+  <!-- 视图 2/3/4：改卡工坊、技能科技与保存同步 -->
+  <main id="workbenchRootView" class="main-container hidden"></main>
+
+  <!-- 抽屉式精细改卡与步进调参面板（手机端自适应底部/全宽抽屉） -->
+  <div class="drawer-backdrop" id="drawerBackdrop"></div>
+  <aside class="inspector-drawer" id="inspectorDrawer" aria-hidden="true">
+    <div class="drawer-header">
+      <div>
+        <div style="font-size:12px;color:var(--cyan);font-weight:700;" id="drawerCategoryLabel">单位详情与数值修改</div>
+        <h3 style="font-size:17px;font-weight:800;" id="drawerItemTitle">卡牌名称</h3>
+      </div>
+      <button type="button" class="btn-action" id="btnCloseDrawer">✕ 完成</button>
+    </div>
+    <div class="drawer-body" id="drawerBody"></div>
+    <div class="drawer-footer">
+      <button type="button" class="btn-action" id="btnResetItem" style="color:#fda4af;border-color:rgba(244,63,94,0.4);">↺ 恢复此项默认</button>
+      <button type="button" class="btn-action primary" onclick="document.getElementById('btnCloseDrawer').click()">✅ 保存并关闭</button>
+    </div>
+  </aside>
+
+  <!-- ➕ 新增自定义单位/卡牌极简向导弹窗 -->
+  <div class="modal-backdrop" id="newUnitModal">
+    <div class="modal-sheet">
+      <div class="modal-head">
+        <h3>➕ 新增自定义单位 / 工事 / 奇谋</h3>
+        <button type="button" class="btn-action" id="btnCloseNewUnitModal">✕</button>
+      </div>
+      <div class="modal-body" id="newUnitModalBody"></div>
+      <div class="modal-foot">
+        <button type="button" class="btn-big-cta add-unit" id="btnConfirmCreateUnit" style="width:100%;justify-content:center;">
+          🎉 立即创建并编入卡组！
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 手机端底部固定单手大拇指导航栏 -->
+  <nav class="mobile-bottom-nav">
+    <button type="button" class="mob-nav-item active" data-nav-mode="sim">
+      <span class="mob-ico">⚔️</span>
+      <span class="mob-lbl">实战模拟</span>
+    </button>
+    <button type="button" class="mob-nav-item" data-nav-mode="cards">
+      <span class="mob-ico">🛠️</span>
+      <span class="mob-lbl">改卡/新增</span>
+      <span class="mob-badge" id="mobModBadge" style="display:none;">0</span>
+    </button>
+    <button type="button" class="mob-nav-item" data-nav-mode="skills">
+      <span class="mob-ico">🏛️</span>
+      <span class="mob-lbl">技能/科技</span>
+    </button>
+    <button type="button" class="mob-nav-item" data-nav-mode="sync">
+      <span class="mob-ico">💾</span>
+      <span class="mob-lbl">保存同步</span>
+    </button>
+  </nav>
+
+  <!-- 轻提示 -->
+  <div class="toast" id="toastBox"></div>
+
+  <script src="data.js"></script>
+  <script src="maps.js"></script>
+  <script src="workbench.js"></script>
+  <script src="sim_engine.js"></script>
+  <script src="sim_ui.js"></script>
+  <script>
+    window.ST_WORKBENCH.init();
+  </script>
+</body>
+</html>
