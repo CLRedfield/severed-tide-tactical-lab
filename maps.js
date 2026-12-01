@@ -60,28 +60,32 @@ window.SEVERED_TIDE_MAPS_AND_TRAITS = {
     { id: "tile_field", label: "🗺️ 铺设战场地形", desc: "在目标格及邻格铺设寒雾 / 净空力场 / 海雾信标 / 烈焰" }
   ],
 
-  // 供新增自定义单位快速选用的美术图标预设库
+  // 供新增自定义单位快速选用的美术图标预设库（全部为五国正统军工原画）
   artPresets: [
-    { label: "守备步兵", path: "./assets/Units/ScarletSakura/HokurikuGuardSquad_thumb.png" },
-    { label: "热能突击兵", path: "./assets/Units/ScarletSakura/ScarletBladeSquad_thumb.png" },
-    { label: "重型坦克", path: "./assets/Units/ScarletSakura/HokurikuGuardTank_thumb.png" },
-    { label: "铁道榴弹炮", path: "./assets/Units/ScarletSakura/FubukiSelfPropelledGun_thumb.png" },
-    { label: "外骨骼技师", path: "./assets/Units/Rhine/salvageWelder_thumb.png" },
-    { label: "深海钻机甲", path: "./assets/UnitModels/RhineTrenchRecoveryTeam/reaperDevourer_portrait.png" },
-    { label: "重装步行机", path: "./assets/Units/Rhine/GreyPantherAssaultWalker_thumb.png" },
-    { label: "四足轨道炮", path: "./assets/Units/Rhine/AnvilRailgunCarrier_thumb.png" },
-    { label: "白瓷卫戍兵", path: "./assets/Units/Tenglong/ElectromagneticRifleSquad_thumb.png" },
-    { label: "净空声波车", path: "./assets/Units/Tenglong/SonicClearanceVehicle_thumb.png" },
-    { label: "四足共振炮", path: "./assets/Units/Tenglong/JingzheArtilleryPlatform_thumb.png" },
-    { label: "渗透蛙人", path: "./assets/Units/AzureMist/jettyDivers_thumb.png" },
-    { label: "侦巡火箭摩", path: "./assets/Units/AzureMist/TidePatrolBike_thumb.png" },
-    { label: "棱镜激光车", path: "./assets/Units/AzureMist/StraitCoastalGun_thumb.png" },
-    { label: "喷火强袭兵", path: "./assets/Units/WhiteEagle/SkylineAssaultSquad_thumb.png" },
-    { label: "倾转旋翼机", path: "./assets/Units/WhiteEagle/mimicHunters_thumb.png" },
-    { label: "白磷破城甲", path: "./assets/Units/WhiteEagle/HeavySupportWalker_thumb.png" },
-    { label: "前线防御塔", path: "./assets/Outpost/defense_portrait.png" },
-    { label: "发电设施", path: "./assets/Outpost/powerPlant_portrait.png" },
-    { label: "战术奇谋指令", path: "./assets/Spells/ScarletSakura/whiteTowerOverload_portrait.png" }
+    { label: "绯樱·巡道猎兵", path: "./assets/CustomArt/ScarletSakura/gdi_ex4_rail_jaeger.png" },
+    { label: "绯樱·热能破障车", path: "./assets/CustomArt/ScarletSakura/gdi_ex6_thermal_breacher.png" },
+    { label: "绯樱·八咫炮艇车", path: "./assets/CustomArt/ScarletSakura/gdi_ex7_yata_rail_fort.png" },
+    { label: "绯樱·铁道榴弹炮", path: "./assets/Units/ScarletSakura/FubukiSelfPropelledGun_thumb.png" },
+    { label: "莱茵·抢修尖兵", path: "./assets/CustomArt/Rhine/st_ex4_exo_pioneers.png" },
+    { label: "莱茵·狂獾钻机", path: "./assets/CustomArt/Rhine/st_06_badger_driller.png" },
+    { label: "莱茵·水獭步行机", path: "./assets/CustomArt/Rhine/st_ex5_otter_walker.png" },
+    { label: "莱茵·猛犸四足甲", path: "./assets/CustomArt/Rhine/st_ex7_mammoth_quad.png" },
+    { label: "腾龙·声纳尖兵", path: "./assets/CustomArt/Tenglong/zocom_ex4_sonar_raider.png" },
+    { label: "腾龙·玄武力场车", path: "./assets/CustomArt/Tenglong/zocom_07_xuanwu_carrier.png" },
+    { label: "腾龙·辟邪共振坦", path: "./assets/CustomArt/Tenglong/zocom_ex6_pixie_tank.png" },
+    { label: "腾龙·风雷声波炮", path: "./assets/CustomArt/Tenglong/zocom_ex7_fenglei_artillery.png" },
+    { label: "青岚·电子战小组", path: "./assets/CustomArt/AzureMist/nod_ex4_cyber_hacker.png" },
+    { label: "青岚·海蜃气垫车", path: "./assets/CustomArt/AzureMist/nod_07_mirage_hover.png" },
+    { label: "青岚·冥河迷彩车", path: "./assets/CustomArt/AzureMist/nod_ex5_styx_sniper.png" },
+    { label: "青岚·海市棱镜车", path: "./assets/CustomArt/AzureMist/nod_ex7_mirage_relay.png" },
+    { label: "白鹫·野马引导车", path: "./assets/CustomArt/WhiteEagle/bh_ex4_mustang_recon.png" },
+    { label: "白鹫·火蜥蜴喷火", path: "./assets/CustomArt/WhiteEagle/bh_ex5_salamander_flame.png" },
+    { label: "白鹫·海东青防空", path: "./assets/CustomArt/WhiteEagle/bh_ex7_osprey_sam.png" },
+    { label: "白鹫·净罪者机兵", path: "./assets/CustomArt/WhiteEagle/bh_ex6_purifier_mech.png" },
+    { label: "工事·信号转辙站", path: "./assets/CustomArt/ScarletSakura/gdi_ex2_rail_switch.png" },
+    { label: "工事·法拉第盾桩", path: "./assets/CustomArt/Rhine/st_ex2_shield_pylon.png" },
+    { label: "工事·音叉中继桩", path: "./assets/CustomArt/Tenglong/zocom_ex2_tuning_pylon.png" },
+    { label: "奇谋·战术指令", path: "./assets/CustomArt/ScarletSakura/gdi_ex8_military_train.png" }
   ],
 
   // 六张来自 SeveredTideCatalog.json 的真实六角网格地图

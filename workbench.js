@@ -144,7 +144,7 @@
     if (kws.includes("油罐殉爆")) list.push("oilDeath");
     if (kws.includes("空降奇袭")) list.push("airdrop");
     if (kws.includes("飞越岩脊")) list.push("flyRidge");
-    if (kws.includes("气垫悬浮")) list.push("hover");
+    if (kws.includes("气垫悬浮") || kws.includes("两栖机动") || kws.includes("喷气越障")) list.push("hover");
     if (kws.includes("进场+2护盾")) list.push("enterShield2");
     if (kws.includes("迅捷出击(2格)")) list.push("rapid2");
     else if (kws.includes("落地+1移") || kws.includes("迅捷出击(1格)")) list.push("rapid1");

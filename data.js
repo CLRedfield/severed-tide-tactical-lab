@@ -174,7 +174,7 @@ window.SEVERED_TIDE_REVIEW_DATA = {
           keywords: ["曲射破掩体", "前观校射", "寒雾落弹"],
           effect: "曲射支援步兵：轰碎目标格废墟掩体，并在目标相邻 1 名己方前排脚下生成【寒雾掩护】；【前观校射】：攻击带有【观测标记】的目标时射程提升至 4 格、伤害 +2（达 7 伤）且不消耗该标记！",
           changeBadge: "新增重做", liveComparison: "彻底替换原版违和借兵“腾龙顾问电磁合成排(6费)”，补齐纯正北陆寒雾与标记校射闭环。",
-          art: "./assets/Units/ScarletSakura/TenglongElectromagneticSquad_thumb.png"
+          art: "./assets/CustomArt/ScarletSakura/gdi_09_cryo_mortar.png"
         },
         {
           id: "GDI_10_juggernaut", slot: "#10", inDefaultDeck: true, kind: "unit", subRole: "T2 载具", rarity: "epic", count: 1, maxCount: 2,
@@ -251,7 +251,7 @@ window.SEVERED_TIDE_REVIEW_DATA = {
           keywords: ["窄轨站点", "战线协同锚点"],
           effect: "不耗电的前线微型转辙站！可直接由前线步兵拍下作为【窄轨急行】瞬移出口，并为相邻友军激活【战线协同】。",
           changeBadge: "进阶拓展", liveComparison: "新增拓展构筑卡，打破 33 选 30 卡池限制，支持极致窄轨穿插流。",
-          art: "./assets/Outpost/defense_portrait.png"
+          art: "./assets/CustomArt/ScarletSakura/gdi_ex2_rail_switch.png"
         },
         {
           id: "GDI_EX3_avalancheBarrage", slot: "#EX3", inDefaultDeck: false, kind: "spell", subRole: "战术奇谋(拓展)", rarity: "epic", count: 0, maxCount: 2,
@@ -260,43 +260,43 @@ window.SEVERED_TIDE_REVIEW_DATA = {
           keywords: ["观测标记联动", "寒雾落弹"],
           effect: "对全图所有带有【观测标记】的敌方单位与建筑各降下 1 发 5 点曲射重炮，并在每个落点生成 1 格【寒雾掩护】。",
           changeBadge: "进阶拓展", liveComparison: "新增拓展构筑卡，强化多侦察标记炮击流派。",
-          art: "./assets/StoryBackdrops/hokuriku_mine_faraday_snow.png"
+          art: "./assets/CustomArt/ScarletSakura/gdi_ex3_avalanche_barrage.png"
         },
         {
-          id: "GDI_EX4_sledJaeger", slot: "#EX4", inDefaultDeck: false, kind: "unit", subRole: "T1 斥候步兵(拓展)", rarity: "common", count: 0, maxCount: 3,
-          name: "北陆雪橇猎兵组", subtitle: "1 费窄轨抢点与照明斥候", cost: 1, overdriveCost: 0, techTier: "T1", prereq: "需【北陆守备营】",
+          id: "GDI_EX4_sledJaeger", slot: "#EX4", inDefaultDeck: false, kind: "unit", subRole: "T1 巡道斥候(拓展)", rarity: "common", count: 0, maxCount: 3,
+          name: "北陆铁道巡道猎兵", subtitle: "1 费窄轨抢点与校射前哨", cost: 1, overdriveCost: 0, techTier: "T1", prereq: "需【北陆守备营】",
           power: "", hp: 4, atk: 2, arm: 0, mov: 3, rng: 1,
           keywords: ["窄轨急行", "观测标记"],
-          effect: "严格对标 1 费斥候模型：可借【窄轨急行】1 移跨站抢占外围通信站，近战命中同样为敌军挂上【观测标记】引导后排集火。",
+          effect: "披挂铁路深绯轻甲与雪地防寒斗篷的双人巡道侦察组：可借【窄轨急行】1 移跨站抢占外围通信站，近战交火时用激光测距仪为敌军挂上【观测标记】引导后排集火。",
           changeBadge: "新卡扩充", liveComparison: "补齐绯樱 1 费低曲线灵活占点与标记触发器。",
-          art: "./assets/UnitModels/ScarletSakuraTunnelEngineers/travelerSwarm_portrait.png"
+          art: "./assets/CustomArt/ScarletSakura/gdi_ex4_rail_jaeger.png"
         },
         {
           id: "GDI_EX5_whiteFoxCar", slot: "#EX5", inDefaultDeck: false, kind: "unit", subRole: "T1 前观车(拓展)", rarity: "rare", count: 0, maxCount: 2,
-          name: "“白狐”激光前观装甲车", subtitle: "免开火自动亮灯 · 重炮最佳搭档", cost: 3, overdriveCost: 0, techTier: "T1", prereq: "需【车辆检修厂】",
+          name: "“白狐”前观校射装甲车", subtitle: "免开火自动亮灯 · 重炮最佳搭档", cost: 3, overdriveCost: 0, techTier: "T1", prereq: "需【车辆检修厂】",
           power: "", hp: 7, atk: 3, arm: 1, mov: 3, rng: 2,
           keywords: ["窄轨急行", "观测标记", "双目标亮灯"],
-          effect: "主动命中挂【观测标记】；且己方回合结束时自动为周围 3 格内最近 1 名未标记敌军额外挂上【观测标记】（无需开火也能导引迫击炮与雪崩齐射！）。",
+          effect: "配备升降式极寒光电桅杆的六轮侦察车：主动命中挂【观测标记】；且己方回合结束时自动为周围 3 格内最近 1 名未标记敌军额外挂上【观测标记】（无需开火也能导引迫击炮与雪崩齐射！）。",
           changeBadge: "新卡扩充", liveComparison: "专精远程炮兵流派的核心前观引导载具。",
-          art: "./assets/UnitModels/ScarletSakuraTunnelEngineers/travelerSeeker_portrait.png"
+          art: "./assets/CustomArt/ScarletSakura/gdi_ex5_white_fox_car.png"
         },
         {
-          id: "GDI_EX6_magmaDriller", slot: "#EX6", inDefaultDeck: false, kind: "unit", subRole: "T1 破城车(拓展)", rarity: "epic", count: 0, maxCount: 2,
-          name: "九二式热能熔岩钻探车", subtitle: "5 费重型热能切裂破城装甲", cost: 5, overdriveCost: 0, techTier: "T1", prereq: "需【车辆检修厂】",
+          id: "GDI_EX6_magmaDriller", slot: "#EX6", inDefaultDeck: false, kind: "unit", subRole: "T1 破障车(拓展)", rarity: "epic", count: 0, maxCount: 2,
+          name: "九二式热能破障工程车", subtitle: "5 费双臂热能圆锯破城履带车", cost: 5, overdriveCost: 0, techTier: "T1", prereq: "需【车辆检修厂】",
           power: "", hp: 10, atk: 5, arm: 1, mov: 3, rng: 1,
           keywords: ["窄轨急行", "热能切裂", "亡语寒雾"],
-          effect: "搭载矿山热能熔断钻头的突击装甲车：拥有【热能切裂】（无视护甲与护盾，对载具 7 真伤、对建筑 9 真伤），退场时蒸汽爆裂在原格留下 2 轮【寒雾掩护】。",
+          effect: "北陆矿山工兵改装的重型除雪破障履带车，双液压臂挂载白热等离子切岩圆锯：拥有【热能切裂】（无视护甲与护盾，对载具 7 真伤、对建筑 9 真伤），退场时冷却蒸汽爆裂在原格留下 2 轮【寒雾掩护】。",
           changeBadge: "新卡扩充", liveComparison: "强化窄轨热能拆家流的中坚装甲。",
-          art: "./assets/UnitModels/ScarletSakuraTunnelEngineers/travelerDevourer_portrait.png"
+          art: "./assets/CustomArt/ScarletSakura/gdi_ex6_thermal_breacher.png"
         },
         {
-          id: "GDI_EX7_yataFortress", slot: "#EX7", inDefaultDeck: false, kind: "unit", subRole: "T2 铁道堡垒(拓展)", rarity: "epic", count: 0, maxCount: 2,
-          name: "“八咫”窄轨移动装甲堡", subtitle: "本身即算窄轨站点的 6 费 2 甲重堡", cost: 6, overdriveCost: 0, techTier: "T2", prereq: "需【车辆检修厂】+【铁路炮械所(T2)】",
+          id: "GDI_EX7_yataFortress", slot: "#EX7", inDefaultDeck: false, kind: "unit", subRole: "T2 铁道炮车(拓展)", rarity: "epic", count: 0, maxCount: 2,
+          name: "“八咫”重装铁道炮艇车", subtitle: "本身即算窄轨站点的 6 费 2 甲炮车", cost: 6, overdriveCost: 0, techTier: "T2", prereq: "需【车辆检修厂】+【铁路炮械所(T2)】",
           power: "", hp: 14, atk: 5, arm: 2, mov: 2, rng: 2,
           keywords: ["窄轨急行", "战线协同", "移动窄轨出口"],
-          effect: "严格在 6 费解锁常驻 2 甲的移动堡垒：在场期间自身即视为一座供电【窄轨站点】，后方绯刃与步兵可直接窄轨瞬移至八咫身旁展开围攻！",
+          effect: "搭载双联机关炮塔与受电弓信号架的 6 费 2 甲重装甲铁道战列炮车：在场期间自身即视为一座供电【窄轨站点】，后方绯刃与守备步兵可直接窄轨瞬移至八咫车旁展开围攻！",
           changeBadge: "新卡扩充", liveComparison: "把窄轨终点站直接推到敌方基地脸上的战略支点。",
-          art: "./assets/UnitModels/ScarletSakuraTunnelEngineers/travelerTripod_portrait.png"
+          art: "./assets/CustomArt/ScarletSakura/gdi_ex7_yata_rail_fort.png"
         },
         {
           id: "GDI_EX8_militaryTrain", slot: "#EX8", inDefaultDeck: false, kind: "spell", subRole: "后勤奇谋(拓展)", rarity: "common", count: 0, maxCount: 3,
@@ -305,7 +305,7 @@ window.SEVERED_TIDE_REVIEW_DATA = {
           keywords: ["抽 1 牌", "窄轨调度", "修建筑"],
           effect: "抽 1 张牌；为 1 个己方单位或建筑恢复 3 HP，若目标为地面单位则本回合额外获得【窄轨急行】与 +1 ATK。",
           changeBadge: "新卡扩充", liveComparison: "丝滑润滑窄轨流与防快攻续航。",
-          art: "./assets/Spells/ScarletSakura/logisticsSupply_portrait.png"
+          art: "./assets/CustomArt/ScarletSakura/gdi_ex8_military_train.png"
         }
       ],
       deckPresets: [
@@ -314,7 +314,7 @@ window.SEVERED_TIDE_REVIEW_DATA = {
           counts: { GDI_01_powerPlant:3, GDI_02_mine:3, GDI_03_fubukiAntiAir:2, GDI_04_rifleman:3, GDI_05_scarletBlade:2, GDI_06_snowlineRailCar:3, GDI_07_guardTank:2, GDI_08_kamiyaHina:1, GDI_09_cryoMortar:2, GDI_10_juggernaut:1, GDI_11_himuroAkane:1, GDI_12_smokeVolley:2, GDI_13_frostMinefield:2, GDI_14_whiteTowerOverload:2, GDI_15_crimsonOffensive:1 }
         },
         {
-          id: "gdi_rail_rush", name: "② 窄轨热能快攻拆矿流", desc: "雪橇猎兵+转辙站前推跳板，热能破拆班与熔岩钻车跨图瞬移秒拆敌矿",
+          id: "gdi_rail_rush", name: "② 窄轨热能快攻拆矿流", desc: "巡道猎兵+转辙站前推跳板，热能破拆班与九二式破障车跨图瞬移秒拆敌矿",
           counts: { GDI_01_powerPlant:3, GDI_02_mine:3, GDI_EX4_sledJaeger:3, GDI_04_rifleman:3, GDI_05_scarletBlade:2, GDI_EX2_railSwitch:2, GDI_06_snowlineRailCar:2, GDI_08_kamiyaHina:1, GDI_EX6_magmaDriller:2, GDI_EX7_yataFortress:2, GDI_12_smokeVolley:2, GDI_13_frostMinefield:2, GDI_EX8_militaryTrain:2, GDI_15_crimsonOffensive:1 }
         },
         {
@@ -457,7 +457,7 @@ window.SEVERED_TIDE_REVIEW_DATA = {
           keywords: ["进场+3护盾", "深海岩芯巨钻"],
           effect: "原用于零号海沟钻探的液压钻臂步行机：进场自带 +3 护盾(Guard)；主动近战钻击无视护盾与掩体，对建筑额外造成 +5 伤害（单钻 10 伤强拆敌方 15HP 矿站！）并震塌废墟掩体。",
           changeBadge: "新增重做", liveComparison: "全新补入的重工业近战攻城机甲，填补原 3 费焊修兵上移后的蓝卡槽，赋予莱茵主动破阵拆矿手段。",
-          art: "./assets/UnitModels/RhineTrenchRecoveryTeam/reaperDevourer_portrait.png"
+          art: "./assets/CustomArt/Rhine/st_06_badger_driller.png"
         },
         {
           id: "ST_07_greyPanther", slot: "#07", inDefaultDeck: true, kind: "unit", subRole: "T1 机甲", rarity: "rare", count: 2, maxCount: 2,
@@ -557,12 +557,12 @@ window.SEVERED_TIDE_REVIEW_DATA = {
         },
         {
           id: "ST_EX2_shieldPylon", slot: "#EX2", inDefaultDeck: false, kind: "building", subRole: "工程信标(拓展)", rarity: "rare", count: 0, maxCount: 2,
-          name: "移动打捞护盾塔", subtitle: "每回合自动为周围机甲焊盾", cost: 2, overdriveCost: 0, techTier: "T1", prereq: "需工坊或装配厂",
+          name: "法拉第护盾发生桩", subtitle: "每回合自动为周围机甲充能焊盾", cost: 2, overdriveCost: 0, techTier: "T1", prereq: "需工坊或装配厂",
           power: "-1", hp: 9, atk: null, arm: 1, mov: null, rng: null,
           keywords: ["自动充盾光环"],
-          effect: "无武器工程护盾桩：己方回合开始时自动为周围 1 环内所有己方机甲与矿站补充 +1 反应护盾(Guard)。",
+          effect: "无武器重型法拉第护盾桩：己方回合开始时自动为周围 1 环内所有己方机甲与矿站补充 +1 反应护盾(Guard)。",
           changeBadge: "进阶拓展", liveComparison: "新增拓展构筑卡，强化阵地护盾流。",
-          art: "./assets/StructureModels/HessenSalvageDrones/defense_portrait.png"
+          art: "./assets/CustomArt/Rhine/st_ex2_shield_pylon.png"
         },
         {
           id: "ST_EX3_hydraulicRam", slot: "#EX3", inDefaultDeck: false, kind: "spell", subRole: "重装奇谋(拓展)", rarity: "epic", count: 0, maxCount: 2,
@@ -571,43 +571,43 @@ window.SEVERED_TIDE_REVIEW_DATA = {
           keywords: ["盾量碾压"],
           effect: "令 1 台己方机甲获得 +4 护盾，沿直线向前冲锋最多 2 格，对终点相邻所有敌军造成等同于其当前【护盾值】的物理伤害！",
           changeBadge: "进阶拓展", liveComparison: "新增拓展构筑卡，支持突进叠盾碾压流。",
-          art: "./assets/StoryBackdrops/split_front_pass_mechs.png"
+          art: "./assets/CustomArt/Rhine/st_ex3_hydraulic_ram.png"
         },
         {
-          id: "ST_EX4_welderSwarm", slot: "#EX4", inDefaultDeck: false, kind: "unit", subRole: "T1 工程蜂群(拓展)", rarity: "common", count: 0, maxCount: 3,
-          name: "发条焊修无人蜂群", subtitle: "1 费悬浮跟机补盾微缩工兵", cost: 1, overdriveCost: 0, techTier: "T1", prereq: "需【外骨骼工坊】或【液压装配厂】",
+          id: "ST_EX4_welderSwarm", slot: "#EX4", inDefaultDeck: false, kind: "unit", subRole: "T1 先遣技师(拓展)", rarity: "common", count: 0, maxCount: 3,
+          name: "深潜电弧抢修尖兵", subtitle: "1 费落地即动 · 贴身焊盾与夹击牵制", cost: 1, overdriveCost: 0, techTier: "T1", prereq: "需【外骨骼工坊】或【液压装配厂】",
           power: "", hp: 3, atk: 1, arm: 0, mov: 3, rng: 1,
-          keywords: ["气垫悬浮", "进场焊盾+2"],
-          effect: "部署进场立即为相邻 1 台己方机甲或建筑焊接 +2 反应护盾(Guard)，且可悬浮无视地形抢占通信站或为近战机甲提供贴脸【夹击】牵制！",
-          changeBadge: "新卡扩充", liveComparison: "补齐莱茵 1 费润滑曲线与叠盾冲撞组件。",
-          art: "./assets/UnitModels/HessenSalvageDrones/buzzers_portrait.png"
+          keywords: ["迅捷出击(1格)", "进场焊盾+2"],
+          effect: "披挂轻型琥珀液压外骨骼的双人先遣抢修组：部署当回合即可移动 1 格，进场立即为相邻 1 台己方机甲或建筑焊接 +2 反应护盾(Guard)，并可抢占通信站或为重机甲提供贴脸【夹击】牵制！",
+          changeBadge: "新卡扩充", liveComparison: "补齐莱茵 1 费润滑曲线与叠盾冲撞组件，严守黑森人类外骨骼工业设定。",
+          art: "./assets/CustomArt/Rhine/st_ex4_exo_pioneers.png"
         },
         {
           id: "ST_EX5_otterScout", slot: "#EX5", inDefaultDeck: false, kind: "unit", subRole: "T1 轻机甲(拓展)", rarity: "rare", count: 0, maxCount: 2,
-          name: "“水獭”两栖护盾侦察机", subtitle: "进场自带+2盾 · 无视高地机动巡航", cost: 3, overdriveCost: 0, techTier: "T1", prereq: "需【液压装配厂】",
+          name: "“水獭”两栖勘探步行机", subtitle: "进场自带+2盾 · 两栖翻越高地巡航", cost: 3, overdriveCost: 0, techTier: "T1", prereq: "需【液压装配厂】",
           power: "", hp: 7, atk: 4, arm: 0, mov: 3, rng: 2,
-          keywords: ["气垫悬浮", "进场+2护盾", "行军蓄能"],
-          effect: "轻量化打捞勘探步行机：0 甲但进场自带 +2 反应护盾且具备【行军蓄能】（移动未开火回合末再 +2 盾），翻越高地不耗额外步数。",
+          keywords: ["两栖机动", "进场+2护盾", "行军蓄能"],
+          effect: "轻量化反关节打捞勘探步行机：0 甲但进场自带 +2 反应护盾且具备【行军蓄能】（移动未开火回合末再 +2 盾），配备高压水密关节翻越高地不耗额外步数。",
           changeBadge: "新卡扩充", liveComparison: "为偏笨重的莱茵提供灵活侧翼抢点与叠盾胚子。",
-          art: "./assets/UnitModels/HessenSalvageDrones/seeker_portrait.png"
+          art: "./assets/CustomArt/Rhine/st_ex5_otter_walker.png"
         },
         {
           id: "ST_EX6_boarRammer", slot: "#EX6", inDefaultDeck: false, kind: "unit", subRole: "T1 破阵机甲(拓展)", rarity: "epic", count: 0, maxCount: 2,
-          name: "“野猪”液压撞角破阵机", subtitle: "带盾近战顺劈 · 专破抱团防线", cost: 5, overdriveCost: 0, techTier: "T1", prereq: "需【液压装配厂】",
+          name: "“野猪”重装破障步行机", subtitle: "带盾近战液压顺劈 · 专破抱团防线", cost: 5, overdriveCost: 0, techTier: "T1", prereq: "需【液压装配厂】",
           power: "", hp: 10, atk: 5, arm: 1, mov: 3, rng: 1,
           keywords: ["进场+2护盾", "重甲援护(ZOC)", "液压顺劈"],
-          effect: "5 费近战破阵步行机：进场获 +2 护盾；主动近战攻击时，液压撞角同时对目标左右相邻敌军造成 2 点顺劈物理伤害（受护甲减免，不享1伤保底）。",
+          effect: "配备重型斜面破障撞角与液压打桩臂的 5 费近战步行机：进场获 +2 护盾；主动近战攻击时，液压撞角同时对目标左右相邻敌军造成 2 点顺劈物理伤害（受护甲减免，不享1伤保底）。",
           changeBadge: "新卡扩充", liveComparison: "严格遵循 5 费 1 甲近战破阵模型，强化叠盾突进流。",
-          art: "./assets/UnitModels/RhineTrenchRecoveryTeam/reaperSeeker_portrait.png"
+          art: "./assets/CustomArt/Rhine/st_ex6_boar_rammer.png"
         },
         {
-          id: "ST_EX7_atlasTripod", slot: "#EX7", inDefaultDeck: false, kind: "unit", subRole: "T2 泰坦机甲(拓展)", rarity: "epic", count: 0, maxCount: 2,
-          name: "“巨人”深渊打捞三足泰坦", subtitle: "7 费 2 甲重型近程压制三足机甲", cost: 7, overdriveCost: 0, techTier: "T2", prereq: "需【液压装配厂】+【装甲试制厂(T2)】",
+          id: "ST_EX7_atlasTripod", slot: "#EX7", inDefaultDeck: false, kind: "unit", subRole: "T2 四足机甲(拓展)", rarity: "epic", count: 0, maxCount: 2,
+          name: "“猛犸”四足重装堡垒机甲", subtitle: "7 费 2 甲重型双联机炮压制机甲", cost: 7, overdriveCost: 0, techTier: "T2", prereq: "需【液压装配厂】+【装甲试制厂(T2)】",
           power: "", hp: 15, atk: 7, arm: 2, mov: 2, rng: 2,
           keywords: ["重甲援护(ZOC)", "稳固落锚", "进场+3护盾"],
-          effect: "零号海沟超重型三足回收机甲：进场自带 +3 护盾，7 攻重型电弧切割器两刀即可肢解任何敌方中坚载具，是铁桶阵地流的最强前排铁壁。",
-          changeBadge: "新卡扩充", liveComparison: "与远距狙击的铁砧形成「一盾一炮」双 T2 分支。",
-          art: "./assets/UnitModels/HessenSalvageDrones/annihilatorTripod_portrait.png"
+          effect: "与铁砧、希尔德同源的黑森超重型四足液压堡垒机甲：进场自带 +3 反应护盾，7 攻双联重型电磁机炮两轮即可撕碎任何敌方中坚载具，是铁桶阵地流的最强前排铁壁。",
+          changeBadge: "新卡扩充", liveComparison: "与远距狙击的铁砧形成「一盾一炮」纯正欧陆四足重工双 T2 分支。",
+          art: "./assets/CustomArt/Rhine/st_ex7_mammoth_quad.png"
         },
         {
           id: "ST_EX8_reactorVent", slot: "#EX8", inDefaultDeck: false, kind: "spell", subRole: "工程奇谋(拓展)", rarity: "common", count: 0, maxCount: 3,
@@ -616,7 +616,7 @@ window.SEVERED_TIDE_REVIEW_DATA = {
           keywords: ["跳费爆发", "+2 护盾"],
           effect: "令 1 座己方建筑承受 2 点自损（最低留 1 HP），本回合立即获得 +2 临时资金（净赚 +1 费提前跳出高费机甲！）并为 1 台友方机甲充能 +2 护盾。",
           changeBadge: "新卡扩充", liveComparison: "利用莱茵高血建筑优势实现提前跳费拍大哥。",
-          art: "./assets/StoryBackdrops/undersea_tunnel_breach.png"
+          art: "./assets/CustomArt/Rhine/st_ex8_reactor_vent.png"
         }
       ],
       deckPresets: [
@@ -625,11 +625,11 @@ window.SEVERED_TIDE_REVIEW_DATA = {
           counts: { ST_01_powerPlant:3, ST_02_mine:3, ST_03_railSentry:2, ST_04_welderRig:3, ST_05_houndWalker:3, ST_06_badgerDriller:2, ST_07_greyPanther:2, ST_08_klaraWeiss:1, ST_09_bulwarkWalker:2, ST_10_anvilRailgun:1, ST_11_hildeKrupp:1, ST_12_armorPlate:2, ST_13_faradayScreen:2, ST_14_railVolley:2, ST_15_ironFront:1 }
         },
         {
-          id: "st_shield_ram", name: "② 发条蜂群叠盾冲撞流", desc: "焊修蜂群+水獭+野猪高速叠厚蓝色护盾，配合【液压超载冲撞】打出巨额盾量爆发",
+          id: "st_shield_ram", name: "② 先遣焊盾液压冲撞流", desc: "电弧抢修尖兵+水獭+野猪高速叠厚蓝色护盾，配合【液压超载冲撞】打出巨额盾量爆发",
           counts: { ST_01_powerPlant:3, ST_02_mine:3, ST_EX4_welderSwarm:3, ST_04_welderRig:3, ST_05_houndWalker:2, ST_EX5_otterScout:2, ST_06_badgerDriller:2, ST_08_klaraWeiss:1, ST_EX6_boarRammer:2, ST_11_hildeKrupp:1, ST_12_armorPlate:2, ST_EX8_reactorVent:2, ST_EX3_hydraulicRam:2, ST_15_ironFront:2 }
         },
         {
-          id: "st_titan_fort", name: "③ 深渊泰坦铁桶阵地流", desc: "护盾塔+轨道哨位固守双矿，反应炉跳费早拍【巨人三足泰坦】与【阿黛尔觉醒】平推",
+          id: "st_titan_fort", name: "③ 猛犸四足铁桶阵地流", desc: "护盾发生桩+轨道哨位固守双矿，反应炉跳费早拍【猛犸四足重装机甲】与【阿黛尔觉醒】平推",
           counts: { ST_01_powerPlant:3, ST_02_mine:3, ST_03_railSentry:2, ST_EX2_shieldPylon:2, ST_04_welderRig:3, ST_07_greyPanther:2, ST_08_klaraWeiss:1, ST_09_bulwarkWalker:2, ST_10_anvilRailgun:2, ST_EX7_atlasTripod:2, ST_EX1_adeleAwakened:1, ST_12_armorPlate:2, ST_13_faradayScreen:2, ST_14_railVolley:2, ST_15_ironFront:1 }
         }
       ]
@@ -777,7 +777,7 @@ window.SEVERED_TIDE_REVIEW_DATA = {
           keywords: ["陶瓷偏转", "移动净空源", "正轴牵引"],
           effect: "部署进场及每次移动停步后自动在自身脚下展开【净空力场】！主动攻击命中敌方单位时，可将其向侧面相邻的六角正轴格拨动牵引 1 格，为后排声波车精准串糖葫芦！",
           changeBadge: "新增重做", liveComparison: "彻底替换原版毫无特色的传统火药“龙炎主战坦克”，打通移动铺力场与横向摆盘连招！",
-          art: "./assets/Units/Tenglong/DragonfireBattleTank_thumb.png"
+          art: "./assets/CustomArt/Tenglong/zocom_07_xuanwu_carrier.png"
         },
         {
           id: "ZOCOM_08_linTingxue", slot: "#08", inDefaultDeck: true, kind: "hero", subRole: "T1 英雄步兵", rarity: "legendary", count: 1, maxCount: 1,
@@ -873,7 +873,7 @@ window.SEVERED_TIDE_REVIEW_DATA = {
           keywords: ["环形折射 3伤"],
           effect: "常驻维持自身格为【净空力场】；任何友军声波射击经过该中继桩时，自动向桩周围 1 环所有敌军折射扩散 3 点声波真伤！",
           changeBadge: "进阶拓展", liveComparison: "新增拓展构筑卡，将几何折射玩法推向极致。",
-          art: "./assets/StructureModels/ScarletSakuraTunnelEngineers/defense_portrait.png"
+          art: "./assets/CustomArt/Tenglong/zocom_ex2_tuning_pylon.png"
         },
         {
           id: "ZOCOM_EX3_faultDetonation", slot: "#EX3", inDefaultDeck: false, kind: "spell", subRole: "战术奇谋(拓展)", rarity: "epic", count: 0, maxCount: 2,
@@ -882,16 +882,16 @@ window.SEVERED_TIDE_REVIEW_DATA = {
           keywords: ["力场引爆"],
           effect: "引爆目标及所有相连的【净空力场】格，对站立其上及相邻的敌军与建筑造成 4 点无视护甲伤害并向外震退 1 格。",
           changeBadge: "进阶拓展", liveComparison: "新增拓展构筑卡，赋予大面积铺力场后的终结手段。",
-          art: "./assets/StoryBackdrops/crown_heights_red_pillars.png"
+          art: "./assets/CustomArt/Tenglong/zocom_ex3_fault_detonation.png"
         },
         {
           id: "ZOCOM_EX4_sonarRaider", slot: "#EX4", inDefaultDeck: false, kind: "unit", subRole: "T1 尖兵步兵(拓展)", rarity: "common", count: 0, maxCount: 3,
-          name: "净空声纳机动尖兵", subtitle: "2 费喷气突进排雷破隐斥候", cost: 2, overdriveCost: 0, techTier: "T1", prereq: "需【合成营营房】",
+          name: "净空声纳机动尖兵", subtitle: "2 费喷气越障排雷破隐斥候", cost: 2, overdriveCost: 0, techTier: "T1", prereq: "需【合成营营房】",
           power: "", hp: 6, atk: 3, arm: 0, mov: 3, rng: 1,
-          keywords: ["气垫悬浮", "震荡击退", "反隐排雷"],
-          effect: "轻装声纳突击兵：翻越高地免额外消耗，进场自动清除相邻隐形诡雷与潜行迷彩，近战脉冲锤直接将占点敌军【震荡击退】撞墙双响！",
+          keywords: ["喷气越障", "震荡击退", "反隐排雷"],
+          effect: "配备背负式脉冲跃迁器的轻装白瓷声纳突击兵：翻越高地免额外消耗，进场自动清除相邻隐形诡雷与潜行迷彩，近战声波重锤直接将占点敌军【震荡击退】撞墙双响！",
           changeBadge: "新卡扩充", liveComparison: "赋予腾龙主动抢点推人与贴脸夹击的快攻步兵选择。",
-          art: "./assets/UnitModels/Tenglong/zoneRaider_portrait.png"
+          art: "./assets/CustomArt/Tenglong/zocom_ex4_sonar_raider.png"
         },
         {
           id: "ZOCOM_EX5_shattererWave", slot: "#EX5", inDefaultDeck: false, kind: "unit", subRole: "T1 震波车(拓展)", rarity: "rare", count: 0, maxCount: 2,
@@ -900,7 +900,7 @@ window.SEVERED_TIDE_REVIEW_DATA = {
           keywords: ["震荡击退", "整轴声波贯穿 2", "攻城+3伤"],
           effect: "重型碟形震波工程车：兼具【整轴声波贯穿 2】与【震荡击退】碰撞双响，对建筑 +3 伤，单次出击极易同时触发多目标回费被动！",
           changeBadge: "新卡扩充", liveComparison: "严格遵循 4 费 1 甲标准，强化碰撞双响回费体系。",
-          art: "./assets/UnitModels/Tenglong/shatterer_portrait.png"
+          art: "./assets/CustomArt/Tenglong/zocom_ex5_shatterer_wave.png"
         },
         {
           id: "ZOCOM_EX6_pixieTank", slot: "#EX6", inDefaultDeck: false, kind: "unit", subRole: "T1 共振坦(拓展)", rarity: "epic", count: 0, maxCount: 2,
@@ -909,7 +909,7 @@ window.SEVERED_TIDE_REVIEW_DATA = {
           keywords: ["陶瓷偏转", "移动净空源", "整轴声波贯穿 2"],
           effect: "披挂全覆式白瓷装甲的重型声波战车：具备【陶瓷偏转】与【移动净空源】，稳健推进铺设大片净空增幅区。",
           changeBadge: "新卡扩充", liveComparison: "5 费扎实中坚主力，支撑地脉共振断层炮大招流。",
-          art: "./assets/UnitModels/Tenglong/zonePredator_portrait.png"
+          art: "./assets/CustomArt/Tenglong/zocom_ex6_pixie_tank.png"
         },
         {
           id: "ZOCOM_EX7_fengleiArtillery", slot: "#EX7", inDefaultDeck: false, kind: "unit", subRole: "T2 自行声波炮(拓展)", rarity: "epic", count: 0, maxCount: 2,
@@ -918,7 +918,7 @@ window.SEVERED_TIDE_REVIEW_DATA = {
           keywords: ["整轴声波贯穿 3", "曲射破掩体"],
           effect: "6 费解锁标准射程 3 的双联声波炮：沿六角正轴无视空格贯穿 3 点真伤（借音叉中继桩或林听雪折射可横扫半张棋盘）！",
           changeBadge: "新卡扩充", liveComparison: "比 7 费惊蛰更轻便的 T2 远程声波射手。",
-          art: "./assets/UnitModels/Tenglong/sonicJuggernaut_portrait.png"
+          art: "./assets/CustomArt/Tenglong/zocom_ex7_fenglei_artillery.png"
         },
         {
           id: "ZOCOM_EX8_porcelainMatrix", slot: "#EX8", inDefaultDeck: false, kind: "spell", subRole: "声学奇谋(拓展)", rarity: "common", count: 0, maxCount: 3,
@@ -927,7 +927,7 @@ window.SEVERED_TIDE_REVIEW_DATA = {
           keywords: ["重置陶瓷偏转", "抽 1 牌"],
           effect: "令目标及相邻友军立即恢复/获得【陶瓷偏转】且本回合 ATK +1，并抽 1 张牌！",
           changeBadge: "新卡扩充", liveComparison: "高性价比保排过牌润滑卡。",
-          art: "./assets/StoryBackdrops/twin_veins_border_rain.png"
+          art: "./assets/CustomArt/Tenglong/zocom_ex8_porcelain_matrix.png"
         }
       ],
       deckPresets: [
@@ -1088,7 +1088,7 @@ window.SEVERED_TIDE_REVIEW_DATA = {
           keywords: ["气垫悬浮", "战后漂移", "孤立猎杀+2", "漂移留信标"],
           effect: "无视高地地形阻力；攻击孤立敌军或断电建筑伤害 +2；每次触发【战后漂移】离开原格时，自动在原格投下持续 2 轮的【海雾信标】！",
           changeBadge: "新增重做", liveComparison: "彻底替换原版笨重同质化的“海堤巡防履带坦克”，实现零重坦全游击编制，边拉扯边撒满全图岸炮信标！",
-          art: "./assets/Units/AzureMist/SeawallPatrolTank_thumb.png"
+          art: "./assets/CustomArt/AzureMist/nod_07_mirage_hover.png"
         },
         {
           id: "NOD_08_narumiHotaru", slot: "#08", inDefaultDeck: true, kind: "hero", subRole: "T1 英雄载具", rarity: "legendary", count: 1, maxCount: 1,
@@ -1184,7 +1184,7 @@ window.SEVERED_TIDE_REVIEW_DATA = {
           keywords: ["永久迷彩", "移动海雾信标", "贴矿偷费"],
           effect: "无武装侦察潜航器：永久保持【光学迷彩】且自身即视为移动【海雾信标】；停留在敌方矿站相邻格时，己方回合开始额外获得 +1 窃听资金！",
           changeBadge: "进阶拓展", liveComparison: "新增拓展构筑卡，极致情报偷费流组件。",
-          art: "./assets/UnitModels/AzureMistColdChainGuard/empBike_portrait.png"
+          art: "./assets/CustomArt/AzureMist/nod_ex2_wiretap_drone.png"
         },
         {
           id: "NOD_EX3_holoDecoy", slot: "#EX3", inDefaultDeck: false, kind: "spell", subRole: "黑客奇谋(拓展)", rarity: "epic", count: 0, maxCount: 2,
@@ -1193,25 +1193,25 @@ window.SEVERED_TIDE_REVIEW_DATA = {
           keywords: ["全息幻影", "亡语瘫痪留信标"],
           effect: "在视野内空格生成 2 台拥有阻挡能力的【全息摩托幻影】(HP 1 / MOV 4)，被敌军击破时自动令攻击者瘫痪 1 回合并在原格留下【海雾信标】。",
           changeBadge: "进阶拓展", liveComparison: "新增拓展构筑卡，赋予脆皮青岚欺骗卡位手段。",
-          art: "./assets/StoryBackdrops/coldchain_server_core.png"
+          art: "./assets/CustomArt/AzureMist/nod_ex3_holo_decoy.png"
         },
         {
-          id: "NOD_EX4_cyberHacker", slot: "#EX4", inDefaultDeck: false, kind: "unit", subRole: "T1 骇客步兵(拓展)", rarity: "common", count: 0, maxCount: 3,
-          name: "白塔义体骇客小组", subtitle: "2 费电磁破甲反重装特工", cost: 2, overdriveCost: 0, techTier: "T1", prereq: "需【码头警备营】",
+          id: "NOD_EX4_cyberHacker", slot: "#EX4", inDefaultDeck: false, kind: "unit", subRole: "T1 电子战兵(拓展)", rarity: "common", count: 0, maxCount: 3,
+          name: "白塔义体电子战小组", subtitle: "2 费电磁破甲反重装特工", cost: 2, overdriveCost: 0, techTier: "T1", prereq: "需【码头警备营】",
           power: "", hp: 6, atk: 3, arm: 0, mov: 2, rng: 2,
           keywords: ["破甲 1", "反装甲+2"],
-          effect: "专治重甲铁桶的赛博电子兵：主动攻击载具/机甲额外 +2 伤，且命中削减目标 1 点护甲（破甲 1），彻底解决青岚前期啃不动 2 甲的痛点！",
+          effect: "专治重甲铁桶的冷链特勤电子战兵：主动攻击载具/机甲额外 +2 伤，且命中削减目标 1 点护甲（破甲 1），彻底解决青岚前期啃不动 2 甲的痛点！",
           changeBadge: "新卡扩充", liveComparison: "精准补齐青岚正面反重甲破甲组件。",
-          art: "./assets/UnitModels/AzureMistColdChainGuard/enlightened_portrait.png"
+          art: "./assets/CustomArt/AzureMist/nod_ex4_cyber_hacker.png"
         },
         {
           id: "NOD_EX5_styxSniper", slot: "#EX5", inDefaultDeck: false, kind: "unit", subRole: "T1 迷彩猎车(拓展)", rarity: "rare", count: 0, maxCount: 2,
           name: "“冥河”光学迷彩猎杀车", subtitle: "跨回合潜行伏击轻型装甲车", cost: 4, overdriveCost: 0, techTier: "T1", prereq: "需【船坞快艇车厂】",
           power: "", hp: 8, atk: 5, arm: 0, mov: 3, rng: 2,
           keywords: ["跨回合光学迷彩", "战后漂移", "反装甲+2"],
-          effect: "进场自带【跨回合光学迷彩】的电磁脉冲猎车：从迷彩现身轰击重甲载具可打出 5基础 + 2破隐 + 2反甲 = 9 点爆发重伤，随后免费漂移 1 格撤离！",
+          effect: "进场自带【跨回合光学迷彩】的六轮隐身电磁脉冲猎车：从迷彩现身轰击重甲载具可打出 5基础 + 2破隐 + 2反甲 = 9 点爆发重伤，随后免费漂移 1 格撤离！",
           changeBadge: "新卡扩充", liveComparison: "中盘潜行猎杀敌方主力战车的刺客载具。",
-          art: "./assets/UnitModels/AzureMist/scorpion_portrait.png"
+          art: "./assets/CustomArt/AzureMist/nod_ex5_styx_sniper.png"
         },
         {
           id: "NOD_EX6_reefEmpBoat", slot: "#EX6", inDefaultDeck: false, kind: "unit", subRole: "T1 脉冲艇(拓展)", rarity: "epic", count: 0, maxCount: 2,
@@ -1220,7 +1220,7 @@ window.SEVERED_TIDE_REVIEW_DATA = {
           keywords: ["气垫悬浮", "命中瘫痪断电", "战后漂移"],
           effect: "无视地形高差的电子战气垫艇：普通攻击命中敌方非总部建筑直接施加【断电瘫痪 & 漏电易伤(+3)】，无需消耗断电奇谋即可无限滚雪球偷费！",
           changeBadge: "新卡扩充", liveComparison: "瘫电偷费流的核心发动机载具。",
-          art: "./assets/UnitModels/AzureMistColdChainGuard/cyberScorpion_portrait.png"
+          art: "./assets/CustomArt/AzureMist/nod_ex6_reef_emp_boat.png"
         },
         {
           id: "NOD_EX7_mirageRelay", slot: "#EX7", inDefaultDeck: false, kind: "unit", subRole: "T2 折射中继车(拓展)", rarity: "epic", count: 0, maxCount: 2,
@@ -1229,7 +1229,7 @@ window.SEVERED_TIDE_REVIEW_DATA = {
           keywords: ["全图信标增幅", "跨回合光学迷彩"],
           effect: "进场在自身与相邻格投下【海雾信标】；在场光环：所有位于己方【海雾信标】2 格内的敌方目标所受激光与岸炮伤害额外 +2！",
           changeBadge: "新卡扩充", liveComparison: "与 7 费断潮棱镜车组成全图天顶秒杀双核。",
-          art: "./assets/UnitModels/AzureMistColdChainGuard/cyberBeamCannon_portrait.png"
+          art: "./assets/CustomArt/AzureMist/nod_ex7_mirage_relay.png"
         },
         {
           id: "NOD_EX8_blackMarketSiphon", slot: "#EX8", inDefaultDeck: false, kind: "spell", subRole: "情报奇谋(拓展)", rarity: "common", count: 0, maxCount: 3,
@@ -1238,7 +1238,7 @@ window.SEVERED_TIDE_REVIEW_DATA = {
           keywords: ["爆费回蓝", "抽 1 牌"],
           effect: "场上每存在 1 个己方【海雾信标】或处于【断电瘫痪】的敌方建筑，本回合立即获得 +1 临时资金（保底 +1 费，最高 +3 费），并抽 1 张牌！",
           changeBadge: "新卡扩充", liveComparison: "高上限连招润滑爆费神卡。",
-          art: "./assets/StoryBackdrops/sunken_harbor_clocktower_fog.png"
+          art: "./assets/CustomArt/AzureMist/nod_ex8_black_market_siphon.png"
         }
       ],
       deckPresets: [
@@ -1496,7 +1496,7 @@ window.SEVERED_TIDE_REVIEW_DATA = {
           keywords: ["天生2阶剂量", "主动白磷自爆"],
           effect: "进场即带 2 阶【剂量超频】的高攻脆皮狂徒：主动攻击燃烧目标后可选择引爆背负白磷罐同归于尽，对周围 1 环造成 6 点真伤！",
           changeBadge: "进阶拓展", liveComparison: "新增拓展构筑卡，极致快攻莽夫流组件。",
-          art: "./assets/UnitModels/WhiteEagle/blackHandCell_portrait.png"
+          art: "./assets/CustomArt/WhiteEagle/bh_ex2_cinder_breacher.png"
         },
         {
           id: "BH_EX3_flareDrop", slot: "#EX3", inDefaultDeck: false, kind: "spell", subRole: "舰队奇谋(拓展)", rarity: "epic", count: 0, maxCount: 2,
@@ -1505,43 +1505,43 @@ window.SEVERED_TIDE_REVIEW_DATA = {
           keywords: ["全图反隐挂火", "空降导引"],
           effect: "无视视野指定全图任意 1 格及相邻敌军降下照明火雨（1 伤 + 持续引燃 + 破除迷彩），瞬间为己方【空降奇袭】部队打开敌后空投坐标！",
           changeBadge: "进阶拓展", liveComparison: "新增拓展构筑卡，支持全图空投偷家流。",
-          art: "./assets/StoryBackdrops/crown_heights_phosphor.png"
+          art: "./assets/CustomArt/WhiteEagle/bh_ex3_flare_drop.png"
         },
         {
-          id: "BH_EX4_mustangRecon", slot: "#EX4", inDefaultDeck: false, kind: "unit", subRole: "T1 伞降引导车(拓展)", rarity: "common", count: 0, maxCount: 3,
-          name: "“野马”伞降引导侦察车", subtitle: "2 费落地即动空降导引快车", cost: 2, overdriveCost: 0, techTier: "T1", prereq: "需【海空地勤坪】或【强袭伞降营】",
+          id: "BH_EX4_mustangRecon", slot: "#EX4", inDefaultDeck: false, kind: "unit", subRole: "T1 空投引导车(拓展)", rarity: "common", count: 0, maxCount: 3,
+          name: "“野马”空投引导侦察车", subtitle: "2 费落地即动空降导引快车", cost: 2, overdriveCost: 0, techTier: "T1", prereq: "需【海空地勤坪】或【强袭伞降营】",
           power: "", hp: 6, atk: 3, arm: 0, mov: 4, rng: 2,
           keywords: ["迅捷出击(1格)", "持续引燃"],
-          effect: "轻型空投引导吉普：部署当回合即可移动 1 格，命中施加 1 阶【持续引燃】，快速深入侧翼为伞兵打开空降信标圈。",
+          effect: "披挂粗陶白防弹甲与降落伞吊耳的轻型空投引导车：部署当回合即可移动 1 格，命中施加 1 阶【持续引燃】，快速深入侧翼为伞兵打开空降信标圈。",
           changeBadge: "新卡扩充", liveComparison: "提供 2 费远程挂火与空降跳板选择，缓解起手纯近战压力。",
-          art: "./assets/UnitModels/WhiteEagle/raiderBuggy_portrait.png"
+          art: "./assets/CustomArt/WhiteEagle/bh_ex4_mustang_recon.png"
         },
         {
           id: "BH_EX5_salamanderFlame", slot: "#EX5", inDefaultDeck: false, kind: "unit", subRole: "T1 喷火装甲(拓展)", rarity: "rare", count: 0, maxCount: 2,
-          name: "“火蜥蜴”双联凝固汽油车", subtitle: "近战烈焰顺劈 · 一次烧穿三格阵线", cost: 4, overdriveCost: 0, techTier: "T1", prereq: "需【海空地勤坪】",
+          name: "“火蜥蜴”双联喷火突击车", subtitle: "近战烈焰顺劈 · 一次烧穿三格阵线", cost: 4, overdriveCost: 0, techTier: "T1", prereq: "需【海空地勤坪】",
           power: "", hp: 10, atk: 5, arm: 1, mov: 3, rng: 1,
           keywords: ["白磷升阶", "烈焰顺劈"],
-          effect: "4 费 1 甲突击喷火战车：主动近战喷射直接施加 2 阶【白磷烈焰】，并向目标左右相邻敌军顺劈漫延 2 点火焰伤与持续引燃！",
+          effect: "4 费 1 甲粗陶白重型突击喷火履带车：主动近战喷射直接施加 2 阶【白磷烈焰】，并向目标左右相邻敌军顺劈漫延 2 点火焰伤与持续引燃！",
           changeBadge: "新卡扩充", liveComparison: "专破密集步坦抱团阵线的近战重火器。",
-          art: "./assets/UnitModels/WhiteEagle/flameScorpion_portrait.png"
+          art: "./assets/CustomArt/WhiteEagle/bh_ex5_salamander_flame.png"
         },
         {
           id: "BH_EX6_purifierMech", slot: "#EX6", inDefaultDeck: false, kind: "unit", subRole: "T2 炼狱机兵(拓展)", rarity: "epic", count: 0, maxCount: 2,
           name: "“净罪者”白磷重装机兵", subtitle: "6 费 2 甲贴身自动烤火步行机", cost: 6, overdriveCost: 0, techTier: "T2", prereq: "需【海空地勤坪】+【野战军械引导库(T2)】",
           power: "", hp: 13, atk: 6, arm: 2, mov: 2, rng: 1,
           keywords: ["白磷升阶", "余烬引爆", "高温辐射光环"],
-          effect: "严格在 6 费解锁 2 甲的重型近战白磷机兵：回合结束自动对周围 1 环所有敌军造成 1 点热辐射真伤并施加【持续引燃】！",
+          effect: "严格在 6 费解锁 2 甲的熔炉式重型白磷机兵：回合结束自动对周围 1 环所有敌军造成 1 点热辐射真伤并施加【持续引燃】！",
           changeBadge: "新卡扩充", liveComparison: "白鹫中后期站场肉搏与范围持续叠火核心。",
-          art: "./assets/UnitModels/WhiteEagle/purifier_portrait.png"
+          art: "./assets/CustomArt/WhiteEagle/bh_ex6_purifier_mech.png"
         },
         {
           id: "BH_EX7_samBuggy", slot: "#EX7", inDefaultDeck: false, kind: "unit", subRole: "T1 防空导弹车(拓展)", rarity: "rare", count: 0, maxCount: 2,
-          name: "海空信标防空导弹车", subtitle: "3 费机动防空与对载具猎手", cost: 3, overdriveCost: 0, techTier: "T1", prereq: "需【海空地勤坪】",
+          name: "“海东青”机动防空导弹车", subtitle: "3 费机动防空与对载具猎手", cost: 3, overdriveCost: 0, techTier: "T1", prereq: "需【海空地勤坪】",
           power: "", hp: 7, atk: 4, arm: 0, mov: 3, rng: 2,
           keywords: ["反装甲+2", "余烬引爆"],
-          effect: "高机动热寻的导弹车：攻击载具/空骑额外 +2 伤害，且对燃烧目标触发【余烬引爆】（再 +2 伤，一发 8 伤专打敌方重坦与空骑！）。",
+          effect: "搭载四联装热寻的导弹箱与海空引导雷达的轮式猎车：攻击载具/空骑额外 +2 伤害，且对燃烧目标触发【余烬引爆】（再 +2 伤，一发 8 伤专打敌方重坦与空骑！）。",
           changeBadge: "新卡扩充", liveComparison: "补齐白鹫针对重甲载具与空骑内战的高攻射手。",
-          art: "./assets/Outpost/pitbull_portrait.png"
+          art: "./assets/CustomArt/WhiteEagle/bh_ex7_osprey_sam.png"
         },
         {
           id: "BH_EX8_combatSedative", slot: "#EX8", inDefaultDeck: false, kind: "spell", subRole: "医疗奇谋(拓展)", rarity: "common", count: 0, maxCount: 3,
@@ -1550,7 +1550,7 @@ window.SEVERED_TIDE_REVIEW_DATA = {
           keywords: ["群体免反噬", "回血抽牌"],
           effect: "本回合全场所有己方单位免除【剂量超频】过载反噬伤害，为所有带剂量刻度的友军恢复 2 HP，并抽 1 张牌！",
           changeBadge: "新卡扩充", liveComparison: "彻底激活三阶剂量狂战士流派的安全阀神卡。",
-          art: "./assets/StoryBackdrops/basin_platform_night_fire.png"
+          art: "./assets/CustomArt/WhiteEagle/bh_ex8_combat_sedative.png"
         }
       ],
       deckPresets: [
