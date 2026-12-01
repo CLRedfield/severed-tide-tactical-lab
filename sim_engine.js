@@ -408,6 +408,7 @@
     if (e.cardId === "ST_10_anvilRailgun" && isAnchoredActive(e, state)) rng = Math.max(rng, 5);
     if (e.cardId === "ST_11_hildeKrupp" && isAnchoredActive(e, state)) rng = Math.max(rng, 4);
     if (e.cardId === "ZOCOM_04_ceramicGuard" && tile && (tile.fieldTurns > 0 || tile.elevation >= 1)) rng = Math.max(rng, 3);
+    if (e.cardId === "ZOCOM_06_sonicCar" && tile && tile.fieldTurns > 0) rng = Math.max(rng, 3);
     if (e.cardId === "GDI_09_cryoMortar" && target && target.marked) rng = Math.max(rng, 4);
 
     // 青岚断潮棱镜岸防激光车：对己方信标或迷彩单位 2 格内敌军无限射程！
@@ -632,6 +633,28 @@
       // 腾龙净空力场：格内友军回合末回 1 HP
       if (!e.isBuilding && tl && tl.fieldTurns > 0) {
         healEntity(state, e, 1);
+      }
+
+      // 白狐激光前观装甲车：回合末自动为 3 格内最近未标记敌军挂上观测标记
+      if (e.cardId === "GDI_EX5_whiteFoxCar") {
+        const unmarked = state.entities.filter(en => en.hp > 0 && en.team !== teamIdx && !en.marked && !en.camo && hexDist(e, en) <= 3);
+        if (unmarked.length > 0) {
+          unmarked.sort((a, b) => hexDist(e, a) - hexDist(e, b));
+          unmarked[0].marked = true;
+          unmarked[0].markedBonus = 1;
+          pushVfx(state, { type: "floatText", q: unmarked[0].q, r: unmarked[0].r, text: "🎯自动亮灯", color: "#e04875" });
+        }
+      }
+
+      // 白鹫净罪者重装机兵：回合末周围 1 环敌军受 1 点热辐射真伤并引燃
+      if (e.cardId === "BH_EX6_purifierMech") {
+        for (const nb of getNeighbors(state.map, e.q, e.r)) {
+          const en = getEntityAt(state, nb.q, nb.r);
+          if (en && en.team !== teamIdx) {
+            applyRawDamage(state, en, 1, e, true, "🔥热辐射");
+            if (en.hp > 0) applyBurn(state, en, 1);
+          }
+        }
       }
 
       // 白鹫腕部剂量超频反噬：若带剂量且本回合未参与击杀/拆建筑且未镇静，扣减剂量阶数真伤！
@@ -903,9 +926,9 @@
     const enemyZocs = state.entities.filter(e => e.hp > 0 && e.team !== entity.team && hasTrait(e, "zoc"));
     const isZocHex = (q, r) => !canFlyRidge && enemyZocs.some(z => hexDist(z, { q, r }) === 1);
 
-    // 绯樱供电窄轨站点列表
+    // 绯樱供电窄轨站点列表（含八咫移动装甲堡 GDI_EX7_yataFortress！）
     const railStations = hasRail
-      ? state.entities.filter(b => b.hp > 0 && b.team === entity.team && b.isBuilding && b.disabledTurns <= 0 && !t.lowPower)
+      ? state.entities.filter(b => b.hp > 0 && b.team === entity.team && b.disabledTurns <= 0 && !t.lowPower && (b.isBuilding || b.cardId === "GDI_EX7_yataFortress"))
       : [];
     const isNearRail = (q, r) => railStations.some(st => hexDist(st, { q, r }) === 1);
 
@@ -1208,6 +1231,11 @@
       const nearJammer = state.entities.some(j => j.hp > 0 && j.team === attacker.team && j.cardId === "NOD_09_coldchainJammer" && hexDist(j, defender) <= 3);
       if (nearJammer) { dmg += 1; notes.push("干扰+1"); }
     }
+    // 青岚海市高能棱镜中继车光环：信标 2 格内敌军受激光与攻击 +2 伤
+    if (atkTeam.spec.key === "NOD" && state.entities.some(r => r.hp > 0 && r.team === attacker.team && r.cardId === "NOD_EX7_mirageRelay")) {
+      const nearBeacon = Object.values(state.tiles).some(tl => tl.beaconOwner === attacker.team && tl.beaconTurns > 0 && hexDist(tl, defender) <= 2);
+      if (nearBeacon) { dmg += 2; notes.push("海市增幅+2"); }
+    }
 
     // 白鹫【余烬引爆】
     if (hasTrait(attacker, "emberPop") && defender.burnTurns > 0) {
@@ -1386,6 +1414,23 @@
     if (attacker.cardId === "NOD_09_coldchainJammer" && defender.hp > 0) {
       defender.armorShred = (defender.armorShred || 0) + 1;
       defender.skillLockTurns = 1;
+    }
+    if (attacker.cardId === "NOD_EX4_cyberHacker" && defender.hp > 0) {
+      defender.armorShred = (defender.armorShred || 0) + 1;
+      pushVfx(state, { type: "floatText", q: defender.q, r: defender.r, text: "🛡️破甲-1", color: "#38bdf8" });
+    }
+    // 莱茵野猪撞角破阵机 / 白鹫火蜥蜴双联汽油车：近战顺劈（不享1伤保底 max(0, 2 - ARM)）
+    if ((attacker.cardId === "ST_EX6_boarRammer" || attacker.cardId === "BH_EX5_salamanderFlame") && dist === 1) {
+      for (const nb of getNeighbors(state.map, defender.q, defender.r)) {
+        if (hexDist(attacker, nb) === 1) {
+          const cleaveEn = getEntityAt(state, nb.q, nb.r);
+          if (cleaveEn && cleaveEn.team !== attacker.team) {
+            const cDmg = Math.max(0, 2 - getUnitEffectiveArm(state, cleaveEn));
+            if (cDmg > 0) applyRawDamage(state, cleaveEn, cDmg, attacker, false, "⚔️顺劈");
+            if (attacker.cardId === "BH_EX5_salamanderFlame" && cleaveEn.hp > 0) applyBurn(state, cleaveEn, 1);
+          }
+        }
+      }
     }
     if (hasTrait(attacker, "empHit") && defender.hp > 0 && defender.isBuilding && defender.bRole !== "hq") {
       disableBuilding(state, defender, 2, attacker.team);
@@ -1743,9 +1788,13 @@
       }
     }
 
-    // 亡语结算：腾龙电站留净空、白鹫燃气电站引燃近战者、地狱犬油罐殉爆、青岚全息幻影反瘫痪
+    // 亡语结算：腾龙电站留净空、九二式钻车留寒雾、白鹫燃气电站引燃近战者、地狱犬油罐殉爆、青岚全息幻影反瘫痪
     if (dead.cardId === "ZOCOM_01_powerPlant") {
       setClearanceField(state, dead.q, dead.r, 2);
+    }
+    if (dead.cardId === "GDI_EX6_magmaDriller") {
+      const tl = getTile(state, dead.q, dead.r);
+      if (tl && tl.fieldTurns === 0) tl.coldMistTurns = 2;
     }
     if (dead.cardId === "BH_01_powerPlant" && killer && hexDist(killer, dead) <= 1) {
       applyBurn(state, killer, 1);
@@ -1779,7 +1828,7 @@
   // ==================== 出牌结算（建筑、单位、超限、奇谋与觉醒） ====================
   function getSpellTargetSpec(state, teamIdx, def) {
     const id = def.id;
-    if (id === "DERIVED_SUPPLY_COIN" || id === "GDI_15_crimsonOffensive" || id === "ST_15_ironFront" || id === "ZOCOM_15_redEncirclement" || id === "NOD_15_shoreBarrage") {
+    if (id === "DERIVED_SUPPLY_COIN" || id === "GDI_15_crimsonOffensive" || id === "ST_15_ironFront" || id === "ZOCOM_15_redEncirclement" || id === "NOD_15_shoreBarrage" || id === "NOD_EX8_blackMarketSiphon" || id === "BH_EX8_combatSedative") {
       return { ok: true, targetMode: "none" };
     }
     if (def.simSpell) {
@@ -1814,11 +1863,11 @@
       return enemies.length ? { ok: true, targetMode: "enemy", validHexes: enemies } : { ok: false, reason: "视野 4 格内没有合法敌方目标" };
     }
     // 友军指向型奇谋
-    const allyIds = ["ST_12_armorPlate", "ST_13_faradayScreen", "ST_14_railVolley", "ST_EX3_hydraulicRam", "ZOCOM_13_sweepWave", "NOD_12_mistBeacon", "NOD_13_surgeDrive", "BH_12_supplyPod", "BH_14_doseFour"];
+    const allyIds = ["GDI_EX8_militaryTrain", "ST_12_armorPlate", "ST_13_faradayScreen", "ST_14_railVolley", "ST_EX3_hydraulicRam", "ST_EX8_reactorVent", "ZOCOM_13_sweepWave", "ZOCOM_EX8_porcelainMatrix", "NOD_12_mistBeacon", "NOD_13_surgeDrive", "BH_12_supplyPod", "BH_14_doseFour"];
     if (allyIds.includes(id)) {
       const allies = state.entities.filter(al =>
         al.hp > 0 && al.team === teamIdx &&
-        (id === "ST_12_armorPlate" || id === "ST_13_faradayScreen" || id === "BH_12_supplyPod" ? true : !al.isBuilding)
+        (id === "ST_EX8_reactorVent" ? al.isBuilding : (id === "GDI_EX8_militaryTrain" || id === "ST_12_armorPlate" || id === "ST_13_faradayScreen" || id === "BH_12_supplyPod" ? true : !al.isBuilding))
       ).map(al => ({ q: al.q, r: al.r }));
       return allies.length ? { ok: true, targetMode: "ally", validHexes: allies } : { ok: false, reason: "场上没有可选的己方目标" };
     }
@@ -1987,7 +2036,26 @@
     // 进场特效（护盾、焊修、力场、破冰冲锋、瘫痪电网、超限大招）
     if (ent.cardId === "ST_01_powerPlant") grantGuard(state, ent, 1);
     if (hasTrait(ent, "enterShield2")) grantGuard(state, ent, 2);
-    if (ent.cardId === "ST_06_badgerDriller") grantGuard(state, ent, 3);
+    if (ent.cardId === "ST_06_badgerDriller" || ent.cardId === "ST_EX7_atlasTripod") grantGuard(state, ent, 3);
+    if (ent.cardId === "GDI_07_guardTank" && ent.arm <= 1 && isInFrontSynergy(state, ent)) grantGuard(state, ent, 2);
+    if (ent.cardId === "ST_EX4_welderSwarm") {
+      const adjAlly = getNeighbors(state.map, q, r).map(nb => getEntityAt(state, nb.q, nb.r)).find(al => al && al.team === teamIdx && al.uid !== ent.uid);
+      if (adjAlly) grantGuard(state, adjAlly, 2);
+    }
+    if (ent.cardId === "ZOCOM_EX4_sonarRaider") {
+      for (const nb of getNeighbors(state.map, q, r)) {
+        const tl = getTile(state, nb.q, nb.r);
+        if (tl && tl.mineOwner !== -1 && tl.mineOwner !== teamIdx) tl.mineOwner = -1;
+        const en = getEntityAt(state, nb.q, nb.r);
+        if (en && en.team !== teamIdx && en.camo && en.cardId !== "NOD_EX2_wiretapDrone") en.camo = false;
+      }
+    }
+    if (ent.cardId === "NOD_EX7_mirageRelay") {
+      const tl0 = getTile(state, q, r);
+      if (tl0) { tl0.beaconOwner = teamIdx; tl0.beaconTurns = 3; }
+      const nb = getNeighbors(state.map, q, r).find(n => getTile(state, n.q, n.r)?.terrain !== "ridge");
+      if (nb) { const btl = getTile(state, nb.q, nb.r); btl.beaconOwner = teamIdx; btl.beaconTurns = 3; }
+    }
     if (ent.cardId === "ST_09_bulwarkWalker") {
       grantGuard(state, ent, 4);
       ent.insulated = true;
@@ -2483,6 +2551,61 @@
           }
         }
         pushLog(state, `🔥 【白磷照明信标弹】全图盲投引燃敌后，打开空降坐标！`);
+        break;
+      }
+      case "GDI_EX8_militaryTrain": {
+        drawCards(state, teamIdx, 1);
+        const al = getEntityAt(state, q, r);
+        if (al && al.team === teamIdx) {
+          healEntity(state, al, 3);
+          if (!al.isBuilding) {
+            al.tempRailMove = true;
+            al.tempAtkBonus = (al.tempAtkBonus || 0) + 1;
+          }
+        }
+        pushLog(state, `🚂 ${t.spec.name} 发动【北陆战时军列调拨】，过牌修整并授予窄轨急行！`);
+        break;
+      }
+      case "ST_EX8_reactorVent": {
+        const bld = getEntityAt(state, q, r);
+        if (bld && bld.team === teamIdx && bld.isBuilding) {
+          bld.hp = Math.max(1, bld.hp - 2);
+          t.mana += 2;
+          const mech = state.entities.find(m => m.hp > 0 && m.team === teamIdx && !m.isBuilding && m.unitClass === "vehicle") || bld;
+          grantGuard(state, mech, 2);
+          pushLog(state, `⚡ 【应急铅封反应炉过载】泄压换取 +2 临时资金并为 ${mech.name} 焊接 +2 护盾！`);
+        }
+        break;
+      }
+      case "ZOCOM_EX8_porcelainMatrix": {
+        for (const pt of [{ q, r }, ...getNeighbors(state.map, q, r)]) {
+          const al = getEntityAt(state, pt.q, pt.r);
+          if (al && al.team === teamIdx && !al.isBuilding) {
+            al.ceramicReady = true;
+            if (!al.simTraits.includes("ceramic")) al.simTraits.push("ceramic");
+            al.tempAtkBonus = (al.tempAtkBonus || 0) + 1;
+          }
+        }
+        drawCards(state, teamIdx, 1);
+        pushLog(state, `🏺 【白瓷谐振护甲阵列】群体刷新白瓷偏转、+1 攻并抽 1 牌！`);
+        break;
+      }
+      case "NOD_EX8_blackMarketSiphon": {
+        const beacons = Object.values(state.tiles).filter(tl => tl.beaconOwner === teamIdx && tl.beaconTurns > 0).length;
+        const disabledEnemyBlds = state.entities.filter(e => e.hp > 0 && e.team !== teamIdx && e.isBuilding && e.disabledTurns > 0).length;
+        const gain = Math.min(3, Math.max(1, beacons + disabledEnemyBlds));
+        t.mana += gain;
+        drawCards(state, teamIdx, 1);
+        pushLog(state, `💰 【黑市冷链资金截留】感应场上信标与断电建筑，瞬间截留 +${gain} 临时资金并抽 1 牌！`);
+        break;
+      }
+      case "BH_EX8_combatSedative": {
+        state.entities.filter(e => e.hp > 0 && e.team === teamIdx && !e.isBuilding).forEach(e => {
+          e.sedatedThisTurn = true;
+          if ((e.doseStage || 0) > 0) healEntity(state, e, 2);
+        });
+        drawCards(state, teamIdx, 1);
+        pushLog(state, `💉 【肾上腺素极限镇静剂】全军免除本回合剂量反噬，狂战士回血并抽 1 牌！`);
         break;
       }
     }

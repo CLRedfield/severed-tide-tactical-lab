@@ -149,7 +149,20 @@
     BH_03_mimicTower:     { sp: 3.0, label: "踏入射程自动3伤引燃迎击(+3)" },
     BH_07_firelineTank:   { sp: 2.0, label: "双目标漫延引燃(+2)" },
     BH_11_oliviaSterling: { sp: 4.5, label: "全场敌军灼烧+1真伤光环(+4.5)" },
-    BH_EX2_cinderBreacher:{ sp: 3.5, label: "主动六格6真伤白磷自爆(+3.5)" }
+    BH_EX2_cinderBreacher:{ sp: 3.5, label: "主动六格6真伤白磷自爆(+3.5)" },
+
+    // v3.6 新增 20 张单位专属特效补充估值
+    GDI_EX5_whiteFoxCar:  { sp: 3.0, label: "回合末自动远程挂观测标记(+3)" },
+    GDI_EX6_magmaDriller: { sp: 2.0, label: "亡语蒸汽寒雾掩护(+2)" },
+    GDI_EX7_yataFortress: { sp: 3.5, label: "自身即算移动窄轨站点(+3.5)" },
+    ST_EX4_welderSwarm:   { sp: 2.0, label: "进场为邻格焊+2护盾(+2)" },
+    ST_EX6_boarRammer:    { sp: 2.5, label: "近战液压顺劈2伤(+2.5)" },
+    ST_EX7_atlasTripod:   { sp: 3.0, label: "进场自带+3护盾(+3)" },
+    ZOCOM_EX4_sonarRaider:{ sp: 1.5, label: "进场邻格排雷反隐(+1.5)" },
+    NOD_EX4_cyberHacker:  { sp: 3.0, label: "命中削减1点护甲[破甲1](+3)" },
+    NOD_EX7_mirageRelay:  { sp: 4.5, label: "进场双信标&信标旁敌受击+2(+4.5)" },
+    BH_EX5_salamanderFlame:{ sp: 3.0, label: "近战烈焰顺劈双格引燃(+3)" },
+    BH_EX6_purifierMech:  { sp: 4.0, label: "回合末1环1真伤自动烤火(+4)" }
   };
 
   // 战术奇谋与指挥官觉醒等效模型分拆解表
@@ -187,7 +200,14 @@
     BH_14_doseFour:         { sp: 11.0, parts: ["直升2阶剂量(+3攻+1移)(+6)", "额外攻击1次(-2血与反噬对冲后+5)"] },
     BH_15_fleetCarpet:      { sp: 31.0, parts: ["9格走廊5点真伤(+18)", "群体直挂二阶白磷烈焰(+13)"] },
     BH_EX1_evelynAwakened:  { sp: 23.0, parts: ["基地+6血&4攻3射白磷炮(+14.5)", "双技能升阶免剂量自损(+8.5)"] },
-    BH_EX3_flareDrop:       { sp: 11.5, parts: ["全图盲投反隐挂火(+5.5)", "全军空降敌后跳板(+6)"] }
+    BH_EX3_flareDrop:       { sp: 11.5, parts: ["全图盲投反隐挂火(+5.5)", "全军空降敌后跳板(+6)"] },
+
+    // v3.6 新增 5 张进阶流派奇谋估值
+    GDI_EX8_militaryTrain:  { sp: 7.5, parts: ["抽1牌(+3)", "回3血+赋予窄轨急行与+1攻(+4.5)"] },
+    ST_EX8_reactorVent:     { sp: 6.5, parts: ["净赚+1临时费跳科技(+3.5)", "机甲+2护盾(-建筑2血对冲后+3)"] },
+    ZOCOM_EX8_porcelainMatrix:{ sp: 8.5, parts: ["目标及邻格重置白瓷偏转+1攻(+5.5)", "抽1牌(+3)"] },
+    NOD_EX8_blackMarketSiphon:{ sp: 7.5, parts: ["按信标/断电数瞬间爆+1~3费(+4.5)", "抽1牌(+3)"] },
+    BH_EX8_combatSedative:  { sp: 7.5, parts: ["全军免除当轮剂量反噬+狂战士回2血(+4.5)", "抽1牌(+3)"] }
   };
 
   // ==================== 单卡 SP 精确核算主函数 ====================
@@ -457,19 +477,20 @@
             allDeckUnits.push({ faction: spec.name, card: c, ev });
           }
 
-          if (c.kind !== "building" && c.cost <= 4 && c.arm >= 2 && c.mov >= 2) {
+          const isCombatUnit = c.kind === "unit" || c.kind === "hero";
+          if (isCombatUnit && c.cost <= 4 && c.arm >= 2 && c.mov >= 2) {
             totalRedFlags.armor2Under4.push(`${spec.name}·${c.name}(${c.cost}费${c.arm}甲)`);
             fViolations.push(`${c.name}: ≤4费常速2甲`);
           }
-          if (c.kind !== "building" && c.cost < 5 && c.rng >= 3) {
+          if (isCombatUnit && c.cost < 5 && c.rng >= 3) {
             totalRedFlags.range3Under5.push(`${spec.name}·${c.name}(${c.cost}费射${c.rng})`);
             fViolations.push(`${c.name}: <5费射程${c.rng}`);
           }
-          if (c.arm >= 3) {
+          if (isCombatUnit && c.arm >= 3) {
             totalRedFlags.armor3OverCap.push(`${spec.name}·${c.name}(${c.arm}甲)`);
             fViolations.push(`${c.name}: ${c.arm}甲超上限`);
           }
-          if (c.kind !== "building" && c.rng >= 2 && c.mov >= 3) {
+          if (isCombatUnit && c.rng >= 2 && c.mov >= 3) {
             totalRedFlags.kiteTaxCount++;
             totalRedFlags.kiteDeckCopies += c.count;
           }

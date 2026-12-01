@@ -21,20 +21,23 @@
 
   // 核心持久化状态（向后兼容 v2 存档，并新增 simTraits / simSpell / allowFlexDeck）
   let reviewState = {
-    version: "3.0-mobile-sim",
+    version: "3.6-proposal-decks",
     factionNotes: {},
     itemEdits: {},
     customCards: {},
+    proposalFeedback: {}, // { [propId]: { decision: "approve"|"reject"|"pending", comment: "" } }
+    proposalPreviewActive: false,
     settings: {
       useEditedInSim: true,
-      allowFlexDeck: true // 允许卡组不满/超过30张时依然直接进入实战模拟测试！
+      allowFlexDeck: true
     }
   };
 
   let saveSlots = [null, null, null];
 
   let ui = {
-    mainMode: "sim",          // "sim" | "cards" | "skills" | "sync"
+    mainMode: "sim",          // "sim" | "cards" | "audit" | "skills" | "sync"
+    auditSubTab: "proposal",  // "proposal" | "stats"
     activeFaction: "GDI",     // GDI | ST | ZOCOM | NOD | BH
     categoryFilter: "all",    // all | default30 | infra | t1 | t2 | spell | customPool
     tierFilter: "all",        // all | T0 | T1 | T2 | 奇谋
@@ -142,9 +145,11 @@
     if (kws.includes("空降奇袭")) list.push("airdrop");
     if (kws.includes("飞越岩脊")) list.push("flyRidge");
     if (kws.includes("气垫悬浮")) list.push("hover");
+    if (kws.includes("进场+2护盾")) list.push("enterShield2");
     if (kws.includes("迅捷出击(2格)")) list.push("rapid2");
-    else if (kws.includes("落地+1移")) list.push("rapid1");
+    else if (kws.includes("落地+1移") || kws.includes("迅捷出击(1格)")) list.push("rapid1");
     if (kws.includes("反步兵+1")) list.push("antiInf1");
+    if (kws.includes("反装甲+2")) list.push("antiVeh2");
     if (kws.includes("攻城+3") || kws.includes("对建筑额外造成 +3") || kws.includes("+4对建筑")) list.push("siege3");
     if (kws.includes("深海岩芯巨钻") || kws.includes("+5 伤害")) list.push("siege5");
     if (kws.includes("曲射破掩体")) list.push("ignoreCover");
@@ -259,9 +264,11 @@
       const prereqText = String(effectiveVal(c, "prereq", ignore) || "");
       let producer = "any";
       if (c.kind === "unit" || c.kind === "hero") {
-        if (prereqText.includes("守备营") || prereqText.includes("工坊") || prereqText.includes("营房") || prereqText.includes("警备营") || prereqText.includes("伞降营") || prereqText.includes("兵营")) {
+        if (prereqText.includes("或")) {
+          producer = "any";
+        } else if (prereqText.includes("守备营") || prereqText.includes("工坊") || prereqText.includes("营房") || prereqText.includes("警备营") || prereqText.includes("伞降营") || prereqText.includes("兵营")) {
           producer = "infantry";
-        } else if (prereqText.includes("检修厂") || prereqText.includes("装配厂") || prereqText.includes("车辆厂") || prereqText.includes("车厂") || prereqText.includes("地勤坪") || prereqText.includes("重工")) {
+        } else if (prereqText.includes("检修厂") || prereqText.includes("装配厂") || prereqText.includes("车辆厂") || prereqText.includes("车厂") || prereqText.includes("地勤坪") || prereqText.includes("重工") || prereqText.includes("堡垒")) {
           producer = "vehicle";
         } else {
           producer = unitClass === "vehicle" ? "vehicle" : "infantry";
@@ -393,6 +400,10 @@
       }
     } catch (_) {}
 
+    // 立即同步首屏渲染（0毫秒白屏等待），后台连接本地服务若发现更新再热刷新
+    updateBadges();
+    renderMainMode();
+
     const host = window.location.hostname;
     if (host === "127.0.0.1" || host === "localhost") {
       try {
@@ -403,13 +414,12 @@
           if (res.exists && res.data && Object.keys(reviewState.itemEdits || {}).length === 0) {
             reviewState = Object.assign(reviewState, res.data);
             localStorage.setItem(STORAGE_KEY, JSON.stringify(reviewState));
+            updateBadges();
+            if (ui.mainMode !== "sim") renderWorkbench();
           }
         }
       } catch (_) {}
     }
-
-    updateBadges();
-    renderMainMode();
   }
 
   // ==================== 顶层模式路由 ====================
@@ -603,11 +613,25 @@
                 ⚔️ 用【${esc(faction.name)}】实战测试
               </button>
               <button class="btn-action gold" id="btnGoAuditFromCards">
-                📊 查看五国平衡与强度总报告
+                📋 平衡调整方案 & 强度统计
               </button>
             </div>
           </div>
         </div>
+
+        <!-- 预设 30 张流派构筑一键切换条 -->
+        ${(faction.deckPresets && faction.deckPresets.length) ? `
+          <div class="preset-deck-strip">
+            <span class="pds-label">🎯 一键切换预设流派构筑 (共23种卡牌池)：</span>
+            <div class="pds-btns">
+              ${faction.deckPresets.map(pr => `
+                <button type="button" class="pds-btn" data-apply-preset="${esc(pr.id)}" title="${esc(pr.desc)}">
+                  ${esc(pr.name)}
+                </button>
+              `).join("")}
+            </div>
+          </div>
+        ` : ""}
 
         <div class="wb-curve-strip">
           <div class="curve-bars">${curveHtml}</div>
@@ -830,6 +854,26 @@
 
   function bindCardsWorkshopEvents(faction) {
     document.getElementById("btnGoAuditFromCards")?.addEventListener("click", () => setMainMode("audit"));
+
+    document.querySelectorAll("[data-apply-preset]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const pid = btn.getAttribute("data-apply-preset");
+        const preset = (faction.deckPresets || []).find(p => p.id === pid);
+        if (!preset) return;
+        for (const c of faction.cards) {
+          const targetCnt = preset.counts[c.id] || 0;
+          const ed = ensureEdit(c.id);
+          if (targetCnt === c.count) delete ed.overrides.count;
+          else ed.overrides.count = targetCnt;
+        }
+        // 自定义新增卡归零以免超出30张
+        (reviewState.customCards[faction.key] || []).forEach(cc => { cc.count = 0; });
+        schedulePersist();
+        renderWorkbench();
+        showToast(`🎯 已切换至流派【${preset.name}】(30张)！可直接点击实战测试`);
+      });
+    });
+
     const btnWizard = document.getElementById("btnOpenNewUnitWizard");
     if (btnWizard) btnWizard.addEventListener("click", () => openNewUnitWizard(faction.key));
 
@@ -1175,9 +1219,198 @@
     }
   }
 
-  // ==================== Tab 5: 全局平衡性诊断与五大阵营强度统计报告 ====================
+  // ==================== Tab 5: 平衡性调整方案提案 (待审阅反馈) & 五国强度统计报告 ====================
+  function ensureProposalFb(propId) {
+    if (!reviewState.proposalFeedback) reviewState.proposalFeedback = {};
+    if (!reviewState.proposalFeedback[propId]) {
+      reviewState.proposalFeedback[propId] = { decision: "pending", comment: "" };
+    }
+    return reviewState.proposalFeedback[propId];
+  }
+
+  function applyAllProposalsPreview(enable) {
+    const PROP = window.ST_BALANCE_PROPOSAL;
+    if (!PROP) return;
+    for (const cp of PROP.cardProposals) {
+      const fb = reviewState.proposalFeedback?.[cp.id];
+      // 若用户明确标记了“暂不改(reject)”，套用预览时尊重用户意愿跳过该条！
+      if (enable && fb?.decision === "reject") continue;
+      const ed = ensureEdit(cp.cardId);
+      if (enable) {
+        Object.entries(cp.overrides).forEach(([k, v]) => { ed.overrides[k] = v; });
+      } else {
+        Object.keys(cp.overrides).forEach(k => { delete ed.overrides[k]; });
+      }
+    }
+    reviewState.proposalPreviewActive = !!enable;
+    schedulePersist();
+    renderWorkbench();
+    showToast(enable ? "🧪 已套用整套平衡调整提案！可去【实战模拟】试玩或切到【实时SP统计】查看变化" : "↺ 已撤回提案预览，恢复调整前原版数值");
+  }
+
+  function buildProposalFeedbackMarkdown() {
+    const PROP = window.ST_BALANCE_PROPOSAL;
+    if (!PROP) return "";
+    const lines = [];
+    lines.push("# 《深渊：断潮》SP 平衡性调整提案 · 玩家审阅反馈单");
+    lines.push("");
+    const allProps = [
+      ...PROP.systemProposals.map(s => ({ id: s.id, name: s.title, after: s.after })),
+      ...PROP.cardProposals.map(c => ({ id: c.id, name: `[${getFaction(c.factionKey).name}] ${c.cardName}`, after: c.afterText }))
+    ];
+
+    let reviewedCount = 0;
+    for (const p of allProps) {
+      const fb = reviewState.proposalFeedback?.[p.id];
+      const hasComment = fb?.comment && fb.comment.trim().length > 0;
+      if ((!fb || fb.decision === "pending") && !hasComment) continue;
+      reviewedCount++;
+      const badge = fb.decision === "approve" ? "✅ 赞同执行" : fb.decision === "reject" ? "✋ 保留原版(不改)" : "💬 修改意见";
+      lines.push(`- **${p.name}** → **${badge}**`);
+      lines.push(`  - 原提案内容：\`${p.after}\``);
+      if (hasComment) lines.push(`  - **我的修改反馈**：${fb.comment.trim()}`);
+    }
+    if (reviewedCount === 0) {
+      lines.push("> 尚未逐条勾选特殊异议（若整体赞同本套方案，可直接告知 AI 按提案全量执行，或在需要微调的条目下点选「暂不改 / 写意见」）。");
+    }
+    return lines.join("\n");
+  }
+
+  function renderProposalSubView() {
+    const PROP = window.ST_BALANCE_PROPOSAL;
+    if (!PROP) return `<div class="empty-hint-box">正在加载平衡调整提案...</div>`;
+
+    const totalItems = PROP.systemProposals.length + PROP.cardProposals.length;
+    let approvedCnt = 0, rejectedCnt = 0, commentedCnt = 0;
+    Object.values(reviewState.proposalFeedback || {}).forEach(fb => {
+      if (fb.decision === "approve") approvedCnt++;
+      if (fb.decision === "reject") rejectedCnt++;
+      if (fb.comment && fb.comment.trim()) commentedCnt++;
+    });
+
+    const sysHtml = PROP.systemProposals.map(sp => {
+      const fb = ensureProposalFb(sp.id);
+      return `
+        <div class="proposal-card ${fb.decision === "approve" ? "dec-approve" : fb.decision === "reject" ? "dec-reject" : ""}">
+          <div class="prop-top-row">
+            <div class="prop-title">⚙️ ${esc(sp.title)}</div>
+            <div class="prop-decision-btns">
+              <button type="button" class="prop-btn ${fb.decision === "approve" ? "active-app" : ""}" data-prop-dec="${sp.id}" data-val="approve">✅ 赞同</button>
+              <button type="button" class="prop-btn ${fb.decision === "reject" ? "active-rej" : ""}" data-prop-dec="${sp.id}" data-val="reject">✋ 暂不改</button>
+            </div>
+          </div>
+          <div class="prop-diff-grid">
+            <div class="prop-before"><span>调整前现状：</span>${esc(sp.before)}</div>
+            <div class="prop-after"><span>拟调整方案：</span><strong>${esc(sp.after)}</strong></div>
+          </div>
+          <div class="prop-reason">💡 <strong>理论依据：</strong>${esc(sp.reason)}</div>
+          <input type="text" class="prop-comment-input" data-prop-note="${sp.id}"
+                 placeholder="💬 对此条系统规则有不同想法？直接在此输入反馈（自动保存）..."
+                 value="${esc(fb.comment || "")}" />
+        </div>
+      `;
+    }).join("");
+
+    const factionGroupsHtml = DATA.factions.map(fac => {
+      const list = PROP.cardProposals.filter(c => c.factionKey === fac.key);
+      if (!list.length) return "";
+      return `
+        <div class="prop-faction-block">
+          <div class="prop-faction-header" style="border-left:4px solid ${fac.accent};">
+            <img src="${esc(fac.emblem)}" style="width:26px;height:26px;object-fit:contain;" />
+            <strong>${esc(fac.fullName)}（共 ${list.length} 张单卡数值校准提案）</strong>
+          </div>
+          <div class="prop-cards-list">
+            ${list.map(cp => {
+              const fb = ensureProposalFb(cp.id);
+              return `
+                <div class="proposal-card ${fb.decision === "approve" ? "dec-approve" : fb.decision === "reject" ? "dec-reject" : ""}">
+                  <div class="prop-top-row">
+                    <div>
+                      <span class="prop-dir-tag">${esc(cp.direction)}</span>
+                      <strong class="prop-card-name">${esc(cp.cardName)}</strong>
+                    </div>
+                    <div class="prop-decision-btns">
+                      <button type="button" class="prop-btn ${fb.decision === "approve" ? "active-app" : ""}" data-prop-dec="${cp.id}" data-val="approve">✅ 赞同</button>
+                      <button type="button" class="prop-btn ${fb.decision === "reject" ? "active-rej" : ""}" data-prop-dec="${cp.id}" data-val="reject">✋ 保留原版</button>
+                      <button type="button" class="prop-btn" data-audit-edit-card="${cp.cardId}" data-audit-fk="${cp.factionKey}">🎛️ 手动微调</button>
+                    </div>
+                  </div>
+                  <div class="prop-diff-grid">
+                    <div class="prop-before"><span>现行数值：</span>${esc(cp.beforeText)}</div>
+                    <div class="prop-after"><span>拟调数值：</span><strong>${esc(cp.afterText)}</strong></div>
+                  </div>
+                  <div class="prop-reason">📐 <strong>调整理由：</strong>${esc(cp.reason)}</div>
+                  <input type="text" class="prop-comment-input" data-prop-note="${cp.id}"
+                         placeholder="💬 想改成别的数值或保留某项属性？在此填写您的修改指令..."
+                         value="${esc(fb.comment || "")}" />
+                </div>
+              `;
+            }).join("")}
+          </div>
+        </div>
+      `;
+    }).join("");
+
+    return `
+      <section class="audit-hero-banner">
+        <div class="audit-hero-head">
+          <div>
+            <div class="audit-eyebrow">📋 待您审阅批复 · 已审阅标记：✅赞同 ${approvedCnt} / ✋不改 ${rejectedCnt} / 💬批注 ${commentedCnt}（共 ${totalItems} 项）</div>
+            <h2>${esc(PROP.title)}</h2>
+          </div>
+        </div>
+        <p class="audit-lead-text">${esc(PROP.leadSummary)}</p>
+
+        <div class="prop-toolbar-actions">
+          ${reviewState.proposalPreviewActive ? `
+            <button type="button" class="btn-big-cta" style="background:#dc2626;border-color:#fca5a5;color:#fff;" id="btnRevertProposalPreview">
+              ↺ 撤回提案预览 · 恢复调整前原版
+            </button>
+          ` : `
+            <button type="button" class="btn-big-cta add-unit" id="btnApplyProposalPreview">
+              🧪 一键套用整套提案去沙盘试玩
+            </button>
+          `}
+          <button type="button" class="btn-big-cta play-faction" id="btnCopyProposalFeedback">
+            📋 一键复制我的审阅反馈 (发给 AI)
+          </button>
+          <button type="button" class="btn-action" id="btnApproveAllProps">
+            ✅ 全部一键标记为赞同
+          </button>
+        </div>
+      </section>
+
+      <section class="section-block">
+        <h3 class="section-title" style="margin-bottom:12px;">一、 全局底层规则校准提案（4 项）</h3>
+        <div class="prop-cards-list">${sysHtml}</div>
+      </section>
+
+      <section class="section-block">
+        <h3 class="section-title" style="margin-bottom:12px;">二、 五国重点失衡单卡具体调整方案（22 张）</h3>
+        ${factionGroupsHtml}
+      </section>
+    `;
+  }
+
   function renderBalanceAuditView() {
     if (!window.ST_SP_THEORY) return `<div class="empty-hint-box">正在加载 SP 评价理论引擎...</div>`;
+
+    const subTabsBar = `
+      <div class="audit-subtabs">
+        <button type="button" class="audit-subtab-btn ${ui.auditSubTab === "proposal" ? "active" : ""}" data-audit-sub="proposal">
+          📋 平衡调整方案提案（待您审阅反馈）
+        </button>
+        <button type="button" class="audit-subtab-btn ${ui.auditSubTab === "stats" ? "active" : ""}" data-audit-sub="stats">
+          📊 五国实时 SP 强度排行 & 理论锚点表 ${reviewState.proposalPreviewActive ? "（🧪当前为套用提案后数据）" : ""}
+        </button>
+      </div>
+    `;
+
+    if (ui.auditSubTab === "proposal") {
+      return subTabsBar + renderProposalSubView();
+    }
+
     const report = window.ST_SP_THEORY.computeFullBalanceReport();
     const { factionsReport, totalRedFlags } = report;
 
@@ -1192,7 +1425,7 @@
       ["8 费", "28 SP (+2)", "—", "8 / 7 / 7 / 2", "终局清场锁：7攻一刀秒5费主力(6血1甲)，2回合终结残局"]
     ];
 
-    return `
+    return subTabsBar + `
       <!-- 顶部核心结论总括 -->
       <section class="audit-hero-banner">
         <div class="audit-hero-head">
@@ -1373,6 +1606,56 @@
   }
 
   function bindBalanceAuditEvents() {
+    document.querySelectorAll("[data-audit-sub]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        ui.auditSubTab = btn.getAttribute("data-audit-sub");
+        renderWorkbench();
+      });
+    });
+
+    document.getElementById("btnApplyProposalPreview")?.addEventListener("click", () => applyAllProposalsPreview(true));
+    document.getElementById("btnRevertProposalPreview")?.addEventListener("click", () => applyAllProposalsPreview(false));
+
+    document.getElementById("btnApproveAllProps")?.addEventListener("click", () => {
+      const PROP = window.ST_BALANCE_PROPOSAL;
+      if (!PROP) return;
+      [...PROP.systemProposals, ...PROP.cardProposals].forEach(p => {
+        ensureProposalFb(p.id).decision = "approve";
+      });
+      schedulePersist();
+      renderWorkbench();
+      showToast("✅ 已将全部 26 项调整提案标记为赞同！可随时单独修改某几条");
+    });
+
+    document.getElementById("btnCopyProposalFeedback")?.addEventListener("click", async () => {
+      const txt = buildProposalFeedbackMarkdown();
+      try {
+        await navigator.clipboard.writeText(txt);
+        showToast("✅ 已复制您的提案审阅反馈！直接粘贴发给 AI 即可执行定稿");
+      } catch (_) {
+        showToast("请在【保存同步】页查看并复制反馈单");
+      }
+    });
+
+    document.querySelectorAll("[data-prop-dec]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const pid = btn.getAttribute("data-prop-dec");
+        const val = btn.getAttribute("data-val");
+        const fb = ensureProposalFb(pid);
+        fb.decision = fb.decision === val ? "pending" : val;
+        schedulePersist();
+        renderWorkbench();
+      });
+    });
+
+    document.querySelectorAll("[data-prop-note]").forEach(inp => {
+      inp.addEventListener("input", () => {
+        const pid = inp.getAttribute("data-prop-note");
+        ensureProposalFb(pid).comment = inp.value;
+        schedulePersist();
+      });
+    });
+
     document.getElementById("btnTryMicro4InSim")?.addEventListener("click", () => {
       setMainMode("sim");
     });
@@ -2015,6 +2298,12 @@
 
     if (!any) {
       lines.push("> 当前尚未修改任何卡牌或新增单位。你可以在【改卡与新增】标签页直接调整数值、点选词条或新增自定义单位！");
+    }
+    if (window.ST_BALANCE_PROPOSAL && reviewState.proposalFeedback && Object.keys(reviewState.proposalFeedback).length > 0) {
+      lines.push("");
+      lines.push("---");
+      lines.push("");
+      lines.push(buildProposalFeedbackMarkdown());
     }
     return lines.join("\n");
   }
