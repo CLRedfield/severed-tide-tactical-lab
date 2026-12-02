@@ -43,7 +43,10 @@
     tierFilter: "all",        // all | T0 | T1 | T2 | 奇谋
     statusFilter: "all",
     searchQuery: "",
-    viewMode: "grid",         // grid | table
+    viewMode: "grid",         // "grid" | "strips" | "table"
+    stripScope: "faction",    // "faction" | "all5"
+    stripKind: "units",       // "units" | "units_bld" | "all"
+    stripSort: "default",     // "default" | "cost_asc" | "atk_desc" | "hp_desc" | "sp_desc"
     serverConnected: false,
     drawerItemKey: null       // { factionKey, group, itemId }
   };
@@ -612,6 +615,9 @@
               <button class="btn-big-cta play-faction" id="btnTestFactionNow">
                 ⚔️ 用【${esc(faction.name)}】实战测试
               </button>
+              <button class="btn-action strip-mode-cta ${ui.viewMode === "strips" ? "active" : ""}" id="btnQuickStripToggle">
+                ${ui.viewMode === "strips" ? "🃏 切回图文卡片" : "📊 纯数值横条列表"}
+              </button>
               <button class="btn-action gold" id="btnGoAuditFromCards">
                 📋 平衡调整方案 & 强度统计
               </button>
@@ -651,13 +657,15 @@
 
       <div class="wb-search-row">
         <input type="text" class="search-input" id="cardSearchInput" placeholder="🔍 搜索单位名称 / 词条 / 效果..." value="${esc(ui.searchQuery)}" />
-        <button class="btn-action" id="btnToggleViewMode">
-          ${ui.viewMode === "grid" ? "📋 总表" : "🃏 卡片"}
-        </button>
+        <div class="view-mode-seg" role="group" aria-label="视图切换">
+          <button type="button" class="vm-seg-btn ${ui.viewMode === "grid" ? "active" : ""}" data-set-view="grid">🃏 图文卡片</button>
+          <button type="button" class="vm-seg-btn strips-btn ${ui.viewMode === "strips" ? "active" : ""}" data-set-view="strips">📊 纯数值横条</button>
+          <button type="button" class="vm-seg-btn ${ui.viewMode === "table" ? "active" : ""}" data-set-view="table">📋 拆解总表</button>
+        </div>
       </div>
 
       <div id="cardsListContainer">
-        ${ui.viewMode === "grid" ? renderCardsGrid(filteredCards) : renderCardsTable(filteredCards)}
+        ${renderActiveCardListView(faction, filteredCards)}
       </div>
     `;
   }
@@ -852,8 +860,211 @@
     `;
   }
 
+  function renderActiveCardListView(faction, filteredCards) {
+    if (ui.viewMode === "strips") return renderCardsStrips(faction, filteredCards);
+    if (ui.viewMode === "table") return renderCardsTable(filteredCards);
+    return renderCardsGrid(filteredCards);
+  }
+
+  function renderStripNumCell(item, field, label, extraCls = "", fallback = "—") {
+    const base = item[field];
+    const cur = effectiveVal(item, field);
+    const hasVal = cur !== null && cur !== undefined && cur !== "";
+    if (!hasVal) {
+      return `<div class="ss-cell ${extraCls} is-empty"><span class="ss-k">${label}</span><span class="ss-v dim">${fallback}</span></div>`;
+    }
+    const mod = isFieldModified(item, field);
+    const displayVal = (field === "rng" && Number(cur) >= 99) ? "全图" : esc(cur);
+    const oldPart = (mod && base !== null && base !== undefined && base !== "")
+      ? `<del class="ss-old">${esc(base)}</del>`
+      : "";
+    return `
+      <div class="ss-cell ${extraCls} ${mod ? "is-mod" : ""}">
+        <span class="ss-k">${label}</span>
+        <span class="ss-v">${oldPart}${displayVal}</span>
+      </div>
+    `;
+  }
+
+  // 📊 纯数值横条列表视图：彻底隐去立绘与长段效果文案，单条对齐纵向排列展示核心数值
+  function renderCardsStrips(faction, filteredCards) {
+    const rawPool = ui.stripScope === "all5"
+      ? DATA.factions.flatMap(f => filterCards(getAllCardsForFaction(f)).map(c => ({ card: c, fSpec: f })))
+      : filteredCards.map(c => ({ card: c, fSpec: faction }));
+
+    const cntUnits = rawPool.filter(x => x.card.kind === "unit" || x.card.kind === "hero").length;
+    const cntUnitsBld = rawPool.filter(x => x.card.kind === "unit" || x.card.kind === "hero" || x.card.kind === "building").length;
+    const cntAll = rawPool.length;
+
+    // 若顶部筛选芯片专门选中了基建或奇谋，自动放行对应类型避免空列表
+    let effKind = ui.stripKind;
+    if (ui.categoryFilter === "infra" && effKind === "units") effKind = "units_bld";
+    if (ui.categoryFilter === "spell") effKind = "all";
+
+    let entries = rawPool.filter(({ card: c }) => {
+      if (effKind === "units") return c.kind === "unit" || c.kind === "hero";
+      if (effKind === "units_bld") return c.kind === "unit" || c.kind === "hero" || c.kind === "building";
+      return true;
+    });
+
+    // 预编译一次各阵营有效数据，极速计算 SP 分
+    const specCache = {};
+    const evalFastSP = (c, fKey) => {
+      if (!window.ST_SP_THEORY) return null;
+      if (!specCache[fKey]) specCache[fKey] = getEffectiveFactionSpec(fKey, true);
+      const compiled = specCache[fKey].cards.find(x => x.id === c.id);
+      return compiled ? window.ST_SP_THEORY.evaluateCardSP(compiled, fKey) : null;
+    };
+
+    const enriched = entries.map(entry => ({
+      ...entry,
+      spEv: evalFastSP(entry.card, entry.fSpec.key),
+      curCost: Number(effectiveVal(entry.card, "cost") ?? 0),
+      curAtk: effectiveVal(entry.card, "atk"),
+      curHp: effectiveVal(entry.card, "hp")
+    }));
+
+    if (ui.stripSort === "cost_asc") {
+      enriched.sort((a, b) => (a.curCost - b.curCost) || ((b.curAtk ?? -1) - (a.curAtk ?? -1)));
+    } else if (ui.stripSort === "atk_desc") {
+      enriched.sort((a, b) => ((b.curAtk ?? -1) - (a.curAtk ?? -1)) || (a.curCost - b.curCost));
+    } else if (ui.stripSort === "hp_desc") {
+      enriched.sort((a, b) => ((b.curHp ?? -1) - (a.curHp ?? -1)) || (a.curCost - b.curCost));
+    } else if (ui.stripSort === "sp_desc") {
+      enriched.sort((a, b) => ((b.spEv ? b.spEv.actualSP : -1) - (a.spEv ? a.spEv.actualSP : -1)));
+    }
+
+    const toolbarHtml = `
+      <div class="stat-strips-toolbar">
+        <div class="sst-group">
+          <span class="sst-lbl">范围：</span>
+          <button type="button" class="sst-pill ${ui.stripScope === "faction" ? "active" : ""}" data-strip-opt="stripScope" data-strip-val="faction">${esc(faction.name)}单阵营</button>
+          <button type="button" class="sst-pill ${ui.stripScope === "all5" ? "active" : ""}" data-strip-opt="stripScope" data-strip-val="all5">🌐 五国同屏对比</button>
+        </div>
+        <div class="sst-group">
+          <span class="sst-lbl">类型：</span>
+          <button type="button" class="sst-pill ${effKind === "units" ? "active" : ""}" data-strip-opt="stripKind" data-strip-val="units">⚔️ 仅战斗单位 (${cntUnits})</button>
+          <button type="button" class="sst-pill ${effKind === "units_bld" ? "active" : ""}" data-strip-opt="stripKind" data-strip-val="units_bld">🏛️ 含建筑 (${cntUnitsBld})</button>
+          <button type="button" class="sst-pill ${effKind === "all" ? "active" : ""}" data-strip-opt="stripKind" data-strip-val="all">📜 全卡牌 (${cntAll})</button>
+        </div>
+        <div class="sst-group">
+          <span class="sst-lbl">排序：</span>
+          <button type="button" class="sst-pill ${ui.stripSort === "default" ? "active" : ""}" data-strip-opt="stripSort" data-strip-val="default">默认</button>
+          <button type="button" class="sst-pill ${ui.stripSort === "cost_asc" ? "active" : ""}" data-strip-opt="stripSort" data-strip-val="cost_asc">💎 费用↑</button>
+          <button type="button" class="sst-pill ${ui.stripSort === "atk_desc" ? "active" : ""}" data-strip-opt="stripSort" data-strip-val="atk_desc">⚔️ 攻击↓</button>
+          <button type="button" class="sst-pill ${ui.stripSort === "hp_desc" ? "active" : ""}" data-strip-opt="stripSort" data-strip-val="hp_desc">❤️ 生命↓</button>
+          <button type="button" class="sst-pill ${ui.stripSort === "sp_desc" ? "active" : ""}" data-strip-opt="stripSort" data-strip-val="sp_desc">📐 SP分↓</button>
+        </div>
+      </div>
+    `;
+
+    if (enriched.length === 0) {
+      return toolbarHtml + `<div class="empty-hint-box">当前筛选下暂无单位条目，可切换上方类型芯片查看。</div>`;
+    }
+
+    const headerHtml = `
+      <div class="stat-strips-head" aria-hidden="true">
+        <div>单位 / 科技定位</div>
+        <div class="ta-c">💎费用</div>
+        <div class="ta-c">⚔️攻击</div>
+        <div class="ta-c">❤️生命</div>
+        <div class="ta-c">🛡️护甲</div>
+        <div class="ta-c">👟移动</div>
+        <div class="ta-c">🎯射程</div>
+        <div class="ta-c">⚡电力</div>
+        <div class="ta-c">📐SP (实测/锚点)</div>
+        <div class="ta-c">携带张数</div>
+        <div class="ta-r">操作</div>
+      </div>
+    `;
+
+    const rowsHtml = enriched.map(({ card: c, fSpec, spEv }) => {
+      const curName = effectiveVal(c, "name");
+      const curCost = effectiveVal(c, "cost");
+      const curOd = Number(effectiveVal(c, "overdriveCost") || 0);
+      const curCount = Number(effectiveVal(c, "count") ?? 0);
+      const curTier = effectiveVal(c, "techTier");
+      const curPower = effectiveVal(c, "power");
+      const costMod = isFieldModified(c, "cost");
+      const touched = isItemNeedingAction(c);
+      const tierCls = curTier === "T2" ? "T2" : curTier === "奇谋" ? "spell" : "";
+
+      const costHtml = `
+        <div class="ss-cell cost ${costMod ? "is-mod" : ""}">
+          <span class="ss-k">费</span>
+          <span class="ss-v">${costMod ? `<del class="ss-old">${esc(c.cost)}</del>` : ""}${esc(curCost)}${curOd > 0 ? `<small class="ss-sub">/${curOd}</small>` : ""}</span>
+        </div>
+      `;
+
+      // 手机端第5格：若是无移动力的建筑且带电力，直接展示电力，避免浪费格子
+      const isBldWithPwr = c.kind === "building" && (curPower !== null && curPower !== undefined && curPower !== "");
+      const movCellHtml = renderStripNumCell(c, "mov", "移", `mov ${isBldWithPwr ? "hide-mob" : ""}`);
+      const pwrCellHtml = renderStripNumCell(c, "power", "电", `pwr ${isBldWithPwr ? "show-mob" : "hide-mob"}`);
+
+      const spHtml = spEv
+        ? `<div class="ss-cell sp ${spEv.verdict.cls}">
+             <span class="ss-k">SP</span>
+             <span class="ss-v">${spEv.actualSP}<small class="ss-sub">/${spEv.budgetSP}</small></span>
+           </div>`
+        : `<div class="ss-cell sp is-empty"><span class="ss-k">SP</span><span class="ss-v dim">—</span></div>`;
+
+      return `
+        <div class="stat-strip-row rarity-edge-${c.rarity} ${touched ? "row-edited" : ""}" style="--row-accent:${esc(fSpec.accent)};">
+          <div class="ss-identity" data-open-item="${c.id}" data-item-group="card" data-faction-key="${fSpec.key}" title="点击调整【${esc(curName)}】数值">
+            ${ui.stripScope === "all5" ? `<span class="ss-fac-badge" style="border-color:${esc(fSpec.accent)};color:${esc(fSpec.accent)};">${esc(fSpec.name)}</span>` : ""}
+            <span class="tier-tag ${tierCls} ss-tier-mini">${esc(curTier)}</span>
+            <span class="ss-unit-name">${esc(curName)}</span>
+            <span class="ss-role-sub">${esc(c.slot)}</span>
+            ${touched ? `<span class="ss-mod-dot" title="已修改">已改</span>` : ""}
+          </div>
+
+          <div class="ss-metrics-grid">
+            ${costHtml}
+            ${renderStripNumCell(c, "atk", "攻", "atk")}
+            ${renderStripNumCell(c, "hp", "血", "hp")}
+            ${renderStripNumCell(c, "arm", "甲", "arm")}
+            ${movCellHtml}
+            ${renderStripNumCell(c, "rng", "射", "rng")}
+            ${pwrCellHtml}
+            ${spHtml}
+          </div>
+
+          <div class="ss-deck-ctrl">
+            <button type="button" class="qds-btn mini" data-step-count="${c.id}" data-faction-key="${fSpec.key}" data-delta="-1">−</button>
+            <span class="ss-cnt-val ${curCount > 0 ? "in-deck" : ""}">${curCount}张</span>
+            <button type="button" class="qds-btn mini" data-step-count="${c.id}" data-faction-key="${fSpec.key}" data-delta="1">+</button>
+          </div>
+
+          <div class="ss-actions">
+            <button type="button" class="ss-edit-btn" data-open-item="${c.id}" data-item-group="card" data-faction-key="${fSpec.key}">🎛️ 改值</button>
+          </div>
+        </div>
+      `;
+    }).join("");
+
+    return `
+      ${toolbarHtml}
+      <div class="stat-strips-wrap">
+        ${headerHtml}
+        <div class="stat-strips-list">${rowsHtml}</div>
+      </div>
+    `;
+  }
+
   function bindCardsWorkshopEvents(faction) {
     document.getElementById("btnGoAuditFromCards")?.addEventListener("click", () => setMainMode("audit"));
+
+    document.getElementById("btnQuickStripToggle")?.addEventListener("click", () => {
+      ui.viewMode = ui.viewMode === "strips" ? "grid" : "strips";
+      renderWorkbench();
+    });
+
+    document.querySelectorAll("[data-set-view]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        ui.viewMode = btn.getAttribute("data-set-view");
+        renderWorkbench();
+      });
+    });
 
     document.querySelectorAll("[data-apply-preset]").forEach(btn => {
       btn.addEventListener("click", () => {
@@ -885,14 +1096,6 @@
       });
     }
 
-    const btnView = document.getElementById("btnToggleViewMode");
-    if (btnView) {
-      btnView.addEventListener("click", () => {
-        ui.viewMode = ui.viewMode === "grid" ? "table" : "grid";
-        renderWorkbench();
-      });
-    }
-
     document.querySelectorAll("[data-filter-field]").forEach(btn => {
       btn.addEventListener("click", () => {
         ui[btn.getAttribute("data-filter-field")] = btn.getAttribute("data-filter-val");
@@ -906,7 +1109,7 @@
         ui.searchQuery = searchEl.value;
         const wrap = document.getElementById("cardsListContainer");
         const filtered = filterCards(getAllCardsForFaction(faction));
-        wrap.innerHTML = ui.viewMode === "grid" ? renderCardsGrid(filtered) : renderCardsTable(filtered);
+        wrap.innerHTML = renderActiveCardListView(faction, filtered);
         bindCardGridActions(faction);
       });
     }
@@ -915,17 +1118,36 @@
   }
 
   function bindCardGridActions(faction) {
+    document.querySelectorAll("[data-strip-opt]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const key = btn.getAttribute("data-strip-opt");
+        const val = btn.getAttribute("data-strip-val");
+        ui[key] = val;
+        const wrap = document.getElementById("cardsListContainer");
+        if (wrap) {
+          const filtered = filterCards(getAllCardsForFaction(faction));
+          wrap.innerHTML = renderActiveCardListView(faction, filtered);
+          bindCardGridActions(faction);
+        } else {
+          renderWorkbench();
+        }
+      });
+    });
+
     document.querySelectorAll("[data-open-item]").forEach(btn => {
       btn.addEventListener("click", () => {
-        openDrawer(faction.key, btn.getAttribute("data-item-group"), btn.getAttribute("data-open-item"));
+        const fKey = btn.getAttribute("data-faction-key") || faction.key;
+        openDrawer(fKey, btn.getAttribute("data-item-group"), btn.getAttribute("data-open-item"));
       });
     });
 
     document.querySelectorAll("[data-step-count]").forEach(btn => {
       btn.addEventListener("click", () => {
         const cardId = btn.getAttribute("data-step-count");
+        const fKey = btn.getAttribute("data-faction-key") || faction.key;
+        const targetFac = getFaction(fKey);
         const delta = Number(btn.getAttribute("data-delta"));
-        const card = getAllCardsForFaction(faction).find(x => x.id === cardId);
+        const card = getAllCardsForFaction(targetFac).find(x => x.id === cardId);
         if (!card) return;
         const ed = ensureEdit(cardId);
         const cur = Number(effectiveVal(card, "count") ?? 0);

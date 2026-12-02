@@ -3122,3 +3122,418 @@ button:hover {
   outline: none;
   border-color: var(--gold);
 }
+
+
+/* =========================================================================
+   📊 纯数值横条列表视图 (Pure Stats Horizontal Strips - Desktop & Mobile)
+   ========================================================================= */
+
+.btn-action.strip-mode-cta {
+  background: linear-gradient(135deg, rgba(6, 182, 212, 0.22), rgba(37, 99, 235, 0.28));
+  border-color: rgba(56, 189, 248, 0.55);
+  color: #e0f2fe;
+  font-weight: 800;
+}
+.btn-action.strip-mode-cta.active {
+  background: linear-gradient(135deg, #0891b2, #2563eb);
+  border-color: #7dd3fc;
+  color: #fff;
+  box-shadow: 0 0 12px rgba(56, 189, 248, 0.35);
+}
+
+.view-mode-seg {
+  display: inline-flex;
+  background: rgba(11, 15, 23, 0.85);
+  border: 1px solid var(--border-subtle);
+  border-radius: 9px;
+  padding: 3px;
+  gap: 3px;
+  flex-shrink: 0;
+}
+
+.vm-seg-btn {
+  padding: 6px 11px;
+  border-radius: 6px;
+  font-size: 12.5px;
+  font-weight: 700;
+  background: transparent;
+  border: 1px solid transparent;
+  color: var(--text-muted);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.vm-seg-btn:hover {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.05);
+}
+.vm-seg-btn.strips-btn {
+  color: #7dd3fc;
+}
+.vm-seg-btn.active {
+  background: linear-gradient(135deg, rgba(14, 165, 233, 0.3), rgba(37, 99, 235, 0.45));
+  border-color: rgba(56, 189, 248, 0.65);
+  color: #fff;
+}
+
+.stat-strips-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 14px;
+  padding: 9px 12px;
+  margin-bottom: 10px;
+  background: rgba(15, 23, 42, 0.78);
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+}
+
+.sst-group {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.sst-lbl {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.sst-pill {
+  padding: 4px 9px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 700;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  color: #cbd5e1;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.sst-pill:hover {
+  border-color: rgba(56, 189, 248, 0.5);
+  color: #fff;
+}
+.sst-pill.active {
+  background: rgba(14, 165, 233, 0.24);
+  border-color: #38bdf8;
+  color: #fff;
+}
+
+.stat-strips-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.stat-strips-head {
+  display: grid;
+  grid-template-columns: minmax(200px, 1.8fr) 62px 60px 60px 58px 58px 60px 58px 116px 96px 74px;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
+  background: rgba(15, 23, 42, 0.92);
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  border-radius: 8px;
+  font-size: 11.5px;
+  font-weight: 800;
+  color: #94a3b8;
+  position: sticky;
+  top: 56px;
+  z-index: 12;
+  backdrop-filter: blur(8px);
+}
+
+.stat-strips-head .ta-c { text-align: center; }
+.stat-strips-head .ta-r { text-align: right; }
+
+.stat-strips-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.stat-strip-row {
+  display: grid;
+  grid-template-columns: minmax(200px, 1.8fr) 62px 60px 60px 58px 58px 60px 58px 116px 96px 74px;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
+  background: rgba(17, 24, 39, 0.88);
+  border: 1px solid rgba(148, 163, 184, 0.16);
+  border-left: 4px solid var(--row-accent, var(--accent));
+  border-radius: 9px;
+  font-variant-numeric: tabular-nums;
+  transition: background 0.14s ease, border-color 0.14s ease;
+}
+
+.stat-strip-row:hover {
+  background: rgba(30, 41, 59, 0.95);
+  border-color: rgba(56, 189, 248, 0.42);
+}
+
+.stat-strip-row.row-edited {
+  background: linear-gradient(90deg, rgba(245, 158, 11, 0.12), rgba(17, 24, 39, 0.92) 38%);
+  border-color: rgba(245, 158, 11, 0.42);
+}
+
+.ss-metrics-grid {
+  display: contents;
+}
+
+.ss-identity {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  cursor: pointer;
+}
+
+.ss-fac-badge {
+  font-size: 10.5px;
+  font-weight: 800;
+  padding: 1px 5px;
+  border-radius: 4px;
+  border: 1px solid currentColor;
+  background: rgba(0, 0, 0, 0.35);
+  flex-shrink: 0;
+}
+
+.ss-tier-mini {
+  padding: 1px 5px;
+  font-size: 10.5px;
+  flex-shrink: 0;
+}
+
+.ss-unit-name {
+  font-size: 13.8px;
+  font-weight: 800;
+  color: #f8fafc;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ss-role-sub {
+  font-size: 11px;
+  color: var(--text-dim);
+  flex-shrink: 0;
+}
+
+.ss-mod-dot {
+  font-size: 10px;
+  font-weight: 800;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: rgba(245, 158, 11, 0.22);
+  color: #fde68a;
+  flex-shrink: 0;
+}
+
+.ss-cell {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 4px 4px;
+  border-radius: 6px;
+  background: rgba(11, 15, 23, 0.6);
+  border: 1px solid rgba(255, 255, 255, 0.05);
+  text-align: center;
+}
+
+.ss-cell.is-empty {
+  background: transparent;
+  border-color: transparent;
+}
+
+.ss-cell .ss-k {
+  display: none;
+  font-size: 10px;
+  color: #94a3b8;
+  font-weight: 700;
+}
+
+.ss-cell .ss-v {
+  font-size: 14px;
+  font-weight: 800;
+  color: #f1f5f9;
+  line-height: 1.1;
+}
+
+.ss-cell .ss-v.dim {
+  color: #475569;
+  font-weight: 600;
+}
+
+.ss-cell.cost .ss-v { color: #7dd3fc; }
+.ss-cell.atk .ss-v  { color: #fca5a5; }
+.ss-cell.hp .ss-v   { color: #86efac; }
+.ss-cell.arm .ss-v  { color: #cbd5e1; }
+.ss-cell.mov .ss-v  { color: #bae6fd; }
+.ss-cell.rng .ss-v  { color: #fde68a; }
+.ss-cell.pwr .ss-v  { color: #fef08a; }
+
+.ss-cell.is-mod {
+  background: rgba(245, 158, 11, 0.18);
+  border-color: rgba(245, 158, 11, 0.55);
+}
+
+.ss-old {
+  font-size: 11px;
+  color: #94a3b8;
+  margin-right: 3px;
+  font-weight: 600;
+}
+
+.ss-sub {
+  font-size: 10.5px;
+  color: #94a3b8;
+  font-weight: 600;
+  margin-left: 1px;
+}
+
+.ss-cell.sp.over .ss-v { color: #fda4af; }
+.ss-cell.sp.good .ss-v { color: #86efac; }
+.ss-cell.sp.low .ss-v  { color: #fcd34d; }
+
+.ss-deck-ctrl {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+
+.qds-btn.mini {
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  font-size: 13px;
+  line-height: 1;
+  border-radius: 5px;
+}
+
+.ss-cnt-val {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-muted);
+  min-width: 28px;
+  text-align: center;
+}
+.ss-cnt-val.in-deck {
+  color: #86efac;
+}
+
+.ss-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.ss-edit-btn {
+  padding: 4px 9px;
+  border-radius: 6px;
+  font-size: 11.5px;
+  font-weight: 700;
+  background: rgba(56, 189, 248, 0.14);
+  border: 1px solid rgba(56, 189, 248, 0.38);
+  color: #bae6fd;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.ss-edit-btn:hover {
+  background: rgba(56, 189, 248, 0.28);
+  color: #fff;
+}
+
+/* 手机与窄屏自适应：保持紧凑单条横排，上行单位名+操作，下行7格等宽纯数字条 */
+@media (max-width: 980px) {
+  .wb-search-row {
+    flex-wrap: wrap;
+  }
+  .view-mode-seg {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .vm-seg-btn {
+    flex: 1;
+    text-align: center;
+    padding: 7px 6px;
+  }
+
+  .stat-strips-head {
+    display: none;
+  }
+
+  .stat-strip-row {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    padding: 7px 9px;
+    gap: 6px 6px;
+  }
+
+  .ss-identity {
+    grid-row: 1;
+    grid-column: 1;
+  }
+
+  .ss-deck-ctrl {
+    grid-row: 1;
+    grid-column: 2;
+  }
+
+  .ss-actions {
+    grid-row: 1;
+    grid-column: 3;
+  }
+
+  .ss-role-sub {
+    display: none;
+  }
+
+  .ss-edit-btn {
+    padding: 3px 7px;
+    font-size: 11px;
+  }
+
+  .ss-metrics-grid {
+    display: grid;
+    grid-row: 2;
+    grid-column: 1 / -1;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 4px;
+  }
+
+  .ss-cell {
+    flex-direction: column;
+    gap: 1px;
+    padding: 4px 2px;
+    background: rgba(11, 15, 23, 0.78);
+    border-color: rgba(148, 163, 184, 0.14);
+  }
+
+  .ss-cell.is-empty {
+    background: rgba(11, 15, 23, 0.35);
+  }
+
+  .ss-cell .ss-k {
+    display: block;
+  }
+
+  .ss-cell .ss-v {
+    font-size: 12.8px;
+  }
+
+  .ss-cell.sp .ss-v {
+    font-size: 11.2px;
+    letter-spacing: -0.3px;
+  }
+
+  .ss-cell.sp .ss-sub {
+    font-size: 9.5px;
+  }
+
+  .ss-cell.hide-mob {
+    display: none !important;
+  }
+}
