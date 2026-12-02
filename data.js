@@ -514,7 +514,7 @@ window.SEVERED_TIDE_REVIEW_DATA = {
           keywords: ["+3 护盾", "净化破甲/燃烧"],
           effect: "立即为 1 个己方单位或建筑焊接 +3 反应护盾(Guard)，并清除破甲与持续燃烧状态。",
           changeBadge: "保留核心", liveComparison: "维持 0 费保机甲/保电厂神卡。",
-          art: "./assets/Spells/Rhine/armorPlate_portrait.png"
+          art: "./assets/Spells/Rhine/armorPlate_portrait.png?v=3.8"
         },
         {
           id: "ST_13_faradayScreen", slot: "#13", inDefaultDeck: true, kind: "spell", subRole: "战术奇谋", rarity: "rare", count: 2, maxCount: 2,
@@ -523,7 +523,7 @@ window.SEVERED_TIDE_REVIEW_DATA = {
           keywords: ["电磁绝缘", "群体回血加盾", "条件抽牌"],
           effect: "为目标格及相邻 1 环己方单位与建筑恢复 2 HP + 1 护盾，赋予 1 轮【电磁绝缘】（免疫断电、标记与单体奇谋）；若范围内包含己方机甲，额外抽 1 张牌！",
           changeBadge: "泛用重做", liveComparison: "新增 +1 护盾与“罩住机甲抽 1 牌”，避免打非断电阵营时亏牌卡手。",
-          art: "./assets/Spells/Rhine/faradayScreen_portrait.png"
+          art: "./assets/Spells/Rhine/faradayScreen_portrait.png?v=3.8"
         },
         {
           id: "ST_14_railVolley", slot: "#14", inDefaultDeck: true, kind: "spell", subRole: "战术奇谋", rarity: "rare", count: 2, maxCount: 2,
@@ -532,7 +532,7 @@ window.SEVERED_TIDE_REVIEW_DATA = {
           keywords: ["免费额外射击"],
           effect: "选择 1 台处于【稳固落锚】或带有【反应护盾】的己方机甲，立即对射程内敌军发动 1 次免费额外射击（场上无机甲时可改由远征部降下 4 伤穿盾炮击）。",
           changeBadge: "条件放宽", liveComparison: "除落锚外，带有护盾的推进中机甲也可直接触发齐射！",
-          art: "./assets/Spells/Rhine/railVolley_portrait.png"
+          art: "./assets/Spells/Rhine/railVolley_portrait.png?v=3.8"
         },
         {
           id: "ST_15_ironFront", slot: "#15", inDefaultDeck: true, kind: "spell", subRole: "终极奇谋", rarity: "epic", count: 1, maxCount: 2,
@@ -542,7 +542,7 @@ window.SEVERED_TIDE_REVIEW_DATA = {
           effect: "全场所有己方单位与建筑获得 +4 护盾(Guard)；本回合所有己方机甲 ATK +2、MOV +1 且移动后仍保持【稳固落锚】。",
           overdriveDesc: "【超限 11 费】：本回合全场所有己方机甲与【轨道炮哨位】额外获得 1 次主动攻击机会！",
           changeBadge: "机制强化", liveComparison: "基础效果新增机甲 MOV +1，解决开大招够不着人的痛点。",
-          art: "./assets/Spells/Rhine/ironFront_portrait.png"
+          art: "./assets/Spells/Rhine/ironFront_portrait.png?v=3.8"
         },
         // 进阶拓展
         {
@@ -825,7 +825,7 @@ window.SEVERED_TIDE_REVIEW_DATA = {
           keywords: ["净空力场"],
           effect: "选择 2 个相邻格展开持续 2 轮的【净空力场】（扑灭烈焰与寒雾、揭露邻格潜行、友军回血并增幅声波射线）。",
           changeBadge: "保留核心", liveComparison: "维持 0 费核心力场铺设卡。",
-          art: "./assets/Spells/Tenglong/cleanBeacon_portrait.png"
+          art: "./assets/Spells/Tenglong/cleanBeacon_portrait.png?v=3.8"
         },
         {
           id: "ZOCOM_13_sweepWave", slot: "#13", inDefaultDeck: true, kind: "spell", subRole: "战术奇谋", rarity: "rare", count: 2, maxCount: 2,
@@ -834,7 +834,7 @@ window.SEVERED_TIDE_REVIEW_DATA = {
           keywords: ["排雷清信标", "震荡击退"],
           effect: "从己方单位向选定正轴扫射 2 格：清除诡雷与敌方信标，格内敌军各受 2 伤并触发【震荡击退】（撞墙/撞敌再打双响真伤并回 1 费！）。",
           changeBadge: "保留核心", liveComparison: "配合碰撞双响，1 费即可打出极高上限。",
-          art: "./assets/Spells/Tenglong/sweepWave_portrait.png"
+          art: "./assets/Spells/Tenglong/sweepWave_portrait.png?v=3.8"
         },
         {
           id: "ZOCOM_14_chainPulse", slot: "#14", inDefaultDeck: true, kind: "spell", subRole: "战术奇谋", rarity: "rare", count: 2, maxCount: 2,
@@ -843,7 +843,7 @@ window.SEVERED_TIDE_REVIEW_DATA = {
           keywords: ["声学解耦", "封技破落锚"],
           effect: "对 4 格内敌军造成 3 点无反击伤害，并附加 1 回合【声学解耦】（封锁主动技、破除光学迷彩与稳固落锚！）；若带神经残余额外对邻格敌军扩散 2 点真伤。",
           changeBadge: "泛用重做", liveComparison: "从 3 费降至 2 费，新增破除莱茵【稳固落锚】与青岚【光学迷彩】，打无残余国家也极具战术价值！",
-          art: "./assets/Spells/Tenglong/chainPulse_portrait.png"
+          art: "./assets/Spells/Tenglong/chainPulse_portrait.png?v=3.8"
         },
         {
           id: "ZOCOM_15_redEncirclement", slot: "#15", inDefaultDeck: true, kind: "spell", subRole: "终极奇谋", rarity: "epic", count: 1, maxCount: 2,
@@ -853,7 +853,7 @@ window.SEVERED_TIDE_REVIEW_DATA = {
           effect: "本回合全场己方单位 ATK +3、MOV +1，重置并附加【陶瓷偏转】，所有普攻获得【整轴声波贯穿 3】。",
           overdriveDesc: "【超限 12 费】：全军获得 1 次免费 1 格校准移动并脚下铺满【净空力场】，本回合【震荡击退】碰撞伤害翻倍至 +4 真伤！",
           changeBadge: "保留核心", liveComparison: "全军享整轴隔空贯穿加成。",
-          art: "./assets/Spells/Tenglong/redEncirclement_portrait.png"
+          art: "./assets/Spells/Tenglong/redEncirclement_portrait.png?v=3.8"
         },
         // 进阶拓展
         {
@@ -1136,7 +1136,7 @@ window.SEVERED_TIDE_REVIEW_DATA = {
           keywords: ["跨回合迷彩", "海雾信标"],
           effect: "令 1 个己方单位获得【跨回合光学迷彩】与 +1 MOV，并在指定空格投下持续 2 轮的【海雾信标】（全图激光车、总部岸炮与断电指令的制导跳板）。",
           changeBadge: "联动升级", liveComparison: "迷彩享跨回合保持，信标直接导引全图棱镜激光。",
-          art: "./assets/Spells/AzureMist/mistBeacon_portrait.png"
+          art: "./assets/Spells/AzureMist/mistBeacon_portrait.png?v=3.8"
         },
         {
           id: "NOD_13_surgeDrive", slot: "#13", inDefaultDeck: true, kind: "spell", subRole: "战术奇谋", rarity: "rare", count: 2, maxCount: 2,
@@ -1145,7 +1145,7 @@ window.SEVERED_TIDE_REVIEW_DATA = {
           keywords: ["+2 MOV", "战后漂移", "可控抽牌"],
           effect: "令 1 个己方单位本回合 MOV +2 且临时获得【战后漂移】；检视牌库顶 1 张牌（可选择抽入手，或在后期置底防疲劳）。",
           changeBadge: "防疲劳优化", liveComparison: "强制抽牌改为检视可选抽牌，大后期不断潮自杀。",
-          art: "./assets/Spells/AzureMist/surgeDrive_portrait.png"
+          art: "./assets/Spells/AzureMist/surgeDrive_portrait.png?v=3.8"
         },
         {
           id: "NOD_14_gridBlackout", slot: "#14", inDefaultDeck: true, kind: "spell", subRole: "战术奇谋", rarity: "rare", count: 2, maxCount: 2,
@@ -1154,7 +1154,7 @@ window.SEVERED_TIDE_REVIEW_DATA = {
           keywords: ["断电瘫痪", "电网漏电(+3易伤)"],
           effect: "对友军或信标 4 格内 1 座敌方非总部建筑造成 2 伤并施加【断电瘫痪 & 电网漏电(受击+3伤)】（触发潮见凪被动抽牌/回费）。",
           changeBadge: "联动强化", liveComparison: "断电同步附加漏电易伤，配合蛙人/摩托快速拔除 15HP 矿站。",
-          art: "./assets/Spells/AzureMist/gridBlackout_portrait.png"
+          art: "./assets/Spells/AzureMist/gridBlackout_portrait.png?v=3.8"
         },
         {
           id: "NOD_15_shoreBarrage", slot: "#15", inDefaultDeck: true, kind: "spell", subRole: "终极奇谋", rarity: "epic", count: 1, maxCount: 2,
@@ -1164,7 +1164,7 @@ window.SEVERED_TIDE_REVIEW_DATA = {
           effect: "对全场所有敌方非总部建筑及重甲载具(ARM≥2)各造成 4 点无反击伤害，并令敌方所有发电站【断电瘫痪】1 回合。",
           overdriveDesc: "【超限 11 费】：伤害提升至 6 点，且敌方大本营同样承受 6 点饱和岸炮轰击！",
           changeBadge: "保留核心", liveComparison: "青岚终局远程斩首王牌。",
-          art: "./assets/Spells/AzureMist/shoreBarrage_portrait.png"
+          art: "./assets/Spells/AzureMist/shoreBarrage_portrait.png?v=3.8"
         },
         // 进阶拓展
         {
@@ -1448,7 +1448,7 @@ window.SEVERED_TIDE_REVIEW_DATA = {
           keywords: ["+1临时费", "回3血免反噬"],
           effect: "二选一：选己方总部获得 +1 临时资金；或选 1 个己方单位恢复 3 HP、免除其本回合剂量过载反噬并获得本回合 +1 ATK。",
           changeBadge: "剂量联动", liveComparison: "治疗分支新增免除当回合剂量反噬，关键时刻救下没杀到人的高阶狂战士。",
-          art: "./assets/Spells/WhiteEagle/supplyPod_portrait.png"
+          art: "./assets/Spells/WhiteEagle/supplyPod_portrait.png?v=3.8"
         },
         {
           id: "BH_13_fireCorridor", slot: "#13", inDefaultDeck: true, kind: "spell", subRole: "战术奇谋", rarity: "rare", count: 2, maxCount: 2,
@@ -1457,7 +1457,7 @@ window.SEVERED_TIDE_REVIEW_DATA = {
           keywords: ["三连格铺火", "二段升白磷"],
           effect: "依次选择友军 4 格内 3 个相连六角格：清除寒雾、烧毁废墟掩体，对格内敌军造成 1 伤并施加【持续引燃】（若目标已在燃烧则直接升阶为【白磷烈焰】）！",
           changeBadge: "升阶核心", liveComparison: "1 费即可将大片 1 阶引燃瞬间催化为 2 阶白磷烈焰，同时打开空降落点。",
-          art: "./assets/Spells/WhiteEagle/fireCorridor_portrait.png"
+          art: "./assets/Spells/WhiteEagle/fireCorridor_portrait.png?v=3.8"
         },
         {
           id: "BH_14_doseFour", slot: "#14", inDefaultDeck: true, kind: "spell", subRole: "战术奇谋", rarity: "rare", count: 2, maxCount: 2,
@@ -1466,7 +1466,7 @@ window.SEVERED_TIDE_REVIEW_DATA = {
           keywords: ["+2阶剂量超频", "额外攻击1次"],
           effect: "令 1 个己方单位承受 2 点真实自损（最低留 1 HP），直接叠加 2 阶【剂量超频】（常驻 +2 ATK / +1 MOV，本回合额外再 +1 ATK），并立即额外获得 1 次主动攻击机会！",
           changeBadge: "狂暴升级", liveComparison: "接入三阶剂量系统——搏命双拳拆家最强爆发卡，但若没能杀敌回合末将吃高额反噬！",
-          art: "./assets/Spells/WhiteEagle/doseFour_portrait.png"
+          art: "./assets/Spells/WhiteEagle/doseFour_portrait.png?v=3.8"
         },
         {
           id: "BH_15_fleetCarpet", slot: "#15", inDefaultDeck: true, kind: "spell", subRole: "终极奇谋", rarity: "epic", count: 1, maxCount: 2,
@@ -1476,7 +1476,7 @@ window.SEVERED_TIDE_REVIEW_DATA = {
           effect: "对 3×3 战术走廊（9格）内所有敌军与建筑造成 5 点无视护甲伤害并全部挂上 2 阶【白磷烈焰】。",
           overdriveDesc: "【超限 12 费】：轰炸覆盖全场所有敌方单位与建筑，原本已处于燃烧的目标立即额外承受 3 点余烬爆燃伤！",
           changeBadge: "保留王牌", liveComparison: "直接挂满二阶白磷烈焰。",
-          art: "./assets/Spells/WhiteEagle/fleetCarpet_portrait.png"
+          art: "./assets/Spells/WhiteEagle/fleetCarpet_portrait.png?v=3.8"
         },
         // 进阶拓展
         {

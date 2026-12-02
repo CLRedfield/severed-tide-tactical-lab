@@ -151,7 +151,7 @@
     if (kws.includes("进场+2护盾")) list.push("enterShield2");
     if (kws.includes("迅捷出击(2格)")) list.push("rapid2");
     else if (kws.includes("落地+1移") || kws.includes("迅捷出击(1格)")) list.push("rapid1");
-    if (kws.includes("反步兵+1")) list.push("antiInf1");
+    if (kws.includes("反步兵+1") || kws.includes("攻击步兵 +1")) list.push("antiInf1");
     if (kws.includes("反装甲+2")) list.push("antiVeh2");
     if (kws.includes("攻城+3") || kws.includes("对建筑额外造成 +3") || kws.includes("+4对建筑")) list.push("siege3");
     if (kws.includes("深海岩芯巨钻") || kws.includes("+5 伤害")) list.push("siege5");
@@ -1008,12 +1008,34 @@
            </div>`
         : `<div class="ss-cell sp is-empty"><span class="ss-k">SP</span><span class="ss-v dim">—</span></div>`;
 
+      // 提取对建筑/载具/重甲/步兵的精简特攻数值标签（供纯数值横条一眼识别克制与拆家能力）
+      const activeTraits = getEffectiveTraits(c);
+      const bonusBadges = [];
+      if (activeTraits.includes("thermalCut")) {
+        const sb = c.id === "GDI_08_kamiyaHina" ? 5 : 4;
+        bonusBadges.push(`载+2/建+${sb}真`);
+      }
+      if (activeTraits.includes("railPierce")) {
+        const rb = c.id === "ST_10_anvilRailgun" ? 3 : 2;
+        bonusBadges.push(`重甲+2/建+${rb}`);
+      }
+      if (activeTraits.includes("siege5")) bonusBadges.push("建+5");
+      else if (activeTraits.includes("siege3")) {
+        bonusBadges.push(`建+${c.id === "BH_10_scorchedBreaker" ? 4 : 3}`);
+      }
+      if (activeTraits.includes("antiVeh2")) bonusBadges.push("载+2");
+      if (activeTraits.includes("antiInf1")) bonusBadges.push("步+1");
+      if (activeTraits.includes("camo") && (Number(effectiveVal(c, "atk")) || 0) > 0) bonusBadges.push("破隐+2/建+4");
+      if (activeTraits.includes("highSpeedRaid")) bonusBadges.push("破袭+2/建+3");
+      const bonusHtml = bonusBadges.map(b => `<span class="ss-bonus-chip">${esc(b)}</span>`).join("");
+
       return `
         <div class="stat-strip-row rarity-edge-${c.rarity} ${touched ? "row-edited" : ""}" style="--row-accent:${esc(fSpec.accent)};">
           <div class="ss-identity" data-open-item="${c.id}" data-item-group="card" data-faction-key="${fSpec.key}" title="点击调整【${esc(curName)}】数值">
             ${ui.stripScope === "all5" ? `<span class="ss-fac-badge" style="border-color:${esc(fSpec.accent)};color:${esc(fSpec.accent)};">${esc(fSpec.name)}</span>` : ""}
             <span class="tier-tag ${tierCls} ss-tier-mini">${esc(curTier)}</span>
             <span class="ss-unit-name">${esc(curName)}</span>
+            ${bonusHtml}
             <span class="ss-role-sub">${esc(c.slot)}</span>
             ${touched ? `<span class="ss-mod-dot" title="已修改">已改</span>` : ""}
           </div>

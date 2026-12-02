@@ -3537,3 +3537,15 @@ button:hover {
     display: none !important;
   }
 }
+
+.ss-bonus-chip {
+  font-size: 10.5px;
+  font-weight: 800;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: rgba(244, 63, 94, 0.16);
+  border: 1px solid rgba(251, 113, 133, 0.42);
+  color: #fecdd3;
+  white-space: nowrap;
+  flex-shrink: 0;
+}

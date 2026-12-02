@@ -194,7 +194,7 @@
           keywords: ["+1临时费"],
           simTraits: [],
           effect: "本回合立即获得 +1 点临时资金（不占牌库上限，用后移除）。",
-          art: "./assets/Spells/WhiteEagle/supplyPod_portrait.png"
+          art: "./assets/Spells/WhiteEagle/supplyPod_portrait.png?v=3.8"
         }
       });
     }
