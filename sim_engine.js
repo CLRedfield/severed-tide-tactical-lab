@@ -405,26 +405,42 @@
   function getUnitEffectiveRange(state, e, target = null) {
     let rng = (e.rng || 0) + (e.tempRngBonus || 0);
     const tile = getTile(state, e.q, e.r);
-    if (e.cardId === "ST_10_anvilRailgun" && isAnchoredActive(e, state)) rng = Math.max(rng, 5);
-    if (e.cardId === "ST_11_hildeKrupp" && isAnchoredActive(e, state)) rng = Math.max(rng, 4);
-    if (e.cardId === "ZOCOM_04_ceramicGuard" && tile && (tile.fieldTurns > 0 || tile.elevation >= 1)) rng = Math.max(rng, 3);
+    const effTxt = String(e.effectText || "");
+    if (e.cardId === "ST_10_anvilRailgun" && isAnchoredActive(e, state)) {
+      rng = Math.max(rng, (e.rng || 0) + 1); // 常规4->5，套用v2.0(常规3)时落锚封顶4格！
+    }
+    if (e.cardId === "ST_11_hildeKrupp" && isAnchoredActive(e, state)) {
+      rng = Math.max(rng, (e.rng || 0) + 1); // 常规3->4，套用v2.0(常规2)时落锚封顶3格！
+    }
+    if (e.cardId === "ZOCOM_04_ceramicGuard" && effTxt.includes("射程提升至 3 格") && tile && (tile.fieldTurns > 0 || tile.elevation >= 1)) {
+      rng = Math.max(rng, 3);
+    }
     if (e.cardId === "ZOCOM_06_sonicCar" && tile && tile.fieldTurns > 0) rng = Math.max(rng, 3);
-    if (e.cardId === "GDI_09_cryoMortar" && target && target.marked) rng = Math.max(rng, 4);
+    if (e.cardId === "GDI_09_cryoMortar" && effTxt.includes("提升至 4 格") && target && target.marked) {
+      rng = Math.max(rng, 4);
+    }
+    if (e.cardId === "GDI_10_juggernaut" && (e.rng || 0) <= 3 && target && target.marked) {
+      rng = Math.max(rng, 4); // v2.0 吹雪常规射3，对标记延伸至4格
+    }
 
-    // 青岚断潮棱镜岸防激光车：对己方信标或迷彩单位 2 格内敌军无限射程！
+    // 青岚断潮棱镜岸防激光车：原版全图无限射程；v2.0 校准为借信标/迷彩最大折射至 4 格！
     if (e.cardId === "NOD_10_prismCoastalGun" && target) {
       const nearGuide = Object.values(state.tiles).some(tl => tl.beaconOwner === e.team && tl.beaconTurns > 0 && hexDist(tl, target) <= 2) ||
         state.entities.some(al => al.hp > 0 && al.team === e.team && al.camo && hexDist(al, target) <= 2);
-      if (nearGuide) return 99;
+      if (nearGuide) {
+        if (effTxt.includes("无限射程")) return 99;
+        rng = Math.max(rng, 4);
+      }
     }
 
-    // 腾龙林听雪音叉折射：若与目标同正轴，且轴线上经过林听雪，射程 +2！
+    // 腾龙林听雪音叉折射：原版+2格，v2.0 校准为+1格
     if (target && !e.isBuilding && e.team !== undefined) {
       const dir = getAxialDir(e, target);
       if (dir) {
         const lin = state.entities.find(al => al.hp > 0 && al.team === e.team && al.cardId === "ZOCOM_08_linTingxue" && al.uid !== e.uid);
         if (lin && getAxialDir(e, lin)?.q === dir.q && getAxialDir(e, lin)?.r === dir.r && hexDist(e, lin) <= rng) {
-          rng += 2;
+          const linTxt = String(lin.effectText || "");
+          rng += linTxt.includes("延长 1 格") ? 1 : 2;
         }
       }
     }
@@ -1254,7 +1270,8 @@
       if (arm > 0) {
         dmg -= arm; notes.push(`护甲-${arm}`);
       }
-      if (isAnchoredActive(defender, state)) {
+      // v2.0 防死肉铁律：稳固落锚普攻减伤与常驻护甲合计不超过 2 点等效减免（2甲重坦落锚不再叠出等效3~4甲！）
+      if (isAnchoredActive(defender, state) && arm <= 1) {
         dmg -= 1; notes.push("落锚-1");
       }
     }
@@ -1269,7 +1286,7 @@
 
     // 预估反击伤害（支持微缩四则反击：先攻致死免反 + 每回合1次警戒槽 + 贴脸夹击免反）
     let counterDmg = 0;
-    const noRetaliation = (attacker.cardId === "NOD_10_prismCoastalGun" && dist > 4) || isFlanking || (useMicro4 && defender.retaliationReady === false);
+    const noRetaliation = (attacker.cardId === "NOD_10_prismCoastalGun" && dist > (attacker.rng || 3)) || isFlanking || (useMicro4 && defender.retaliationReady === false);
     const predictedHpAfter = defender.hp + (isThermal || isRail ? 0 : (defender.guard || 0)) - dmg;
     if (!noRetaliation && predictedHpAfter > 0 && defender.disabledTurns <= 0 && (defender.atk || 0) > 0) {
       const defRng = getUnitEffectiveRange(state, defender, attacker);
@@ -2017,6 +2034,7 @@
       freeDriftLeft: 0,
       activeSkill: def.activeSkill ? { ...def.activeSkill } : null,
       activeCdLeft: 0,
+      effectText: def.effect || "",
       simTraits: [...(def.simTraits || [])]
     };
 

@@ -47,6 +47,7 @@
     stripScope: "faction",    // "faction" | "all5"
     stripKind: "units",       // "units" | "units_bld" | "all"
     stripSort: "default",     // "default" | "cost_asc" | "atk_desc" | "hp_desc" | "sp_desc"
+    propCatFilter: "all",     // "all" | "range_nerf" | "de_armor" | "low_buff" | "parity"
     serverConnected: false,
     drawerItemKey: null       // { factionKey, group, itemId }
   };
@@ -116,12 +117,14 @@
       const ed = reviewState.itemEdits[card.id];
       if (ed && Array.isArray(ed.simTraits)) return [...ed.simTraits];
     }
-    return Array.isArray(card.simTraits) ? [...card.simTraits] : inferDefaultSimTraits(card);
+    return Array.isArray(card.simTraits) ? [...card.simTraits] : inferDefaultSimTraits(card, ignoreEdits);
   }
 
-  // 为内置 90 张卡牌自动推断基础可执行词条（供编辑器展示与叠加自定义词条）
-  function inferDefaultSimTraits(card) {
-    const kws = (card.keywords || []).join(" ") + " " + (card.effect || "");
+  // 为内置卡牌自动推断基础可执行词条（自动感知 overrides 中的 keywords / effect 变更）
+  function inferDefaultSimTraits(card, ignoreEdits = false) {
+    const kwsArr = effectiveVal(card, "keywords", ignoreEdits) || card.keywords || [];
+    const effTxt = effectiveVal(card, "effect", ignoreEdits) || card.effect || "";
+    const kws = (Array.isArray(kwsArr) ? kwsArr.join(" ") : String(kwsArr)) + " " + effTxt;
     const list = [];
     if (kws.includes("窄轨急行")) list.push("railMove");
     if (kws.includes("战线协同")) list.push("frontSynergy");
@@ -404,6 +407,11 @@
     } catch (_) {}
 
     // 立即同步首屏渲染（0毫秒白屏等待），后台连接本地服务若发现更新再热刷新
+    // 支持 URL #audit 直达 v2.0 改前vs改后对比看板
+    if (window.location.hash === "#audit") {
+      ui.mainMode = "audit";
+      ui.auditSubTab = "proposal";
+    }
     updateBadges();
     renderMainMode();
 
@@ -1475,21 +1483,20 @@
   function applyAllProposalsPreview(enable) {
     const PROP = window.ST_BALANCE_PROPOSAL;
     if (!PROP) return;
+    // 先清理可能残留的上一版预览键（保留 count 与用户自定义项）
+    const statFields = ["atk", "hp", "arm", "mov", "rng", "cost", "overdriveCost", "effect", "keywords"];
     for (const cp of PROP.cardProposals) {
-      const fb = reviewState.proposalFeedback?.[cp.id];
-      // 若用户明确标记了“暂不改(reject)”，套用预览时尊重用户意愿跳过该条！
-      if (enable && fb?.decision === "reject") continue;
       const ed = ensureEdit(cp.cardId);
-      if (enable) {
+      statFields.forEach(k => { if (cp.overrides[k] !== undefined || !enable) delete ed.overrides[k]; });
+      const fb = reviewState.proposalFeedback?.[cp.id];
+      if (enable && fb?.decision !== "reject") {
         Object.entries(cp.overrides).forEach(([k, v]) => { ed.overrides[k] = v; });
-      } else {
-        Object.keys(cp.overrides).forEach(k => { delete ed.overrides[k]; });
       }
     }
     reviewState.proposalPreviewActive = !!enable;
     schedulePersist();
     renderWorkbench();
-    showToast(enable ? "🧪 已套用整套平衡调整提案！可去【实战模拟】试玩或切到【实时SP统计】查看变化" : "↺ 已撤回提案预览，恢复调整前原版数值");
+    showToast(enable ? "🧪 已套用 v2.0 平衡调整方案！可去【实战模拟】或【纯数值横条】查看改前→改后高亮" : "↺ 已撤回提案预览，恢复调整前原版数值");
   }
 
   function buildProposalFeedbackMarkdown() {
@@ -1520,9 +1527,20 @@
     return lines.join("\n");
   }
 
+  function renderDiffPill(diffStr) {
+    const isUp = /(\d+)\s*→\s*(\d+)/.test(diffStr)
+      ? Number(RegExp.$2) > Number(RegExp.$1)
+      : diffStr.includes("+") && !diffStr.includes("取消");
+    return `<span class="v2-diff-pill ${isUp ? "up" : "down"}">${isUp ? "▲ " : "▼ "}${esc(diffStr)}</span>`;
+  }
+
   function renderProposalSubView() {
     const PROP = window.ST_BALANCE_PROPOSAL;
     if (!PROP) return `<div class="empty-hint-box">正在加载平衡调整提案...</div>`;
+
+    const cmp = window.ST_SP_THEORY?.computeBeforeAfterDeckComparison
+      ? window.ST_SP_THEORY.computeBeforeAfterDeckComparison(reviewState.proposalFeedback)
+      : null;
 
     const totalItems = PROP.systemProposals.length + PROP.cardProposals.length;
     let approvedCnt = 0, rejectedCnt = 0, commentedCnt = 0;
@@ -1531,6 +1549,118 @@
       if (fb.decision === "reject") rejectedCnt++;
       if (fb.comment && fb.comment.trim()) commentedCnt++;
     });
+
+    // Lookup card art quickly
+    const rawCardMap = {};
+    DATA.factions.forEach(f => f.cards.forEach(c => { rawCardMap[c.id] = c; }));
+
+    // 1) 五大阵营三套卡组均值「改前 vs 改后」总表
+    const factionCmpHtml = cmp ? `
+      <section class="section-block">
+        <h3 class="section-title" style="margin-bottom:10px;">一、 五大阵营整体「改前 vs 改后」平均 SP 强度对比（含各阵营保留王牌）</h3>
+        <div class="v2-fac-cmp-grid">
+          ${cmp.factionsSummary.map(fs => {
+            const bPct = Math.min(100, Math.round((fs.beforeAvgCardSP / 30) * 100));
+            const aPct = Math.min(100, Math.round((fs.afterAvgCardSP / 30) * 100));
+            const dSign = fs.deltaAvgCardSP > 0 ? "+" : "";
+            return `
+              <div class="v2-fac-card" style="--fac-c:${esc(fs.accent)};">
+                <div class="v2-fac-top">
+                  <div class="v2-fac-title">
+                    <img src="${esc(fs.emblem)}" alt="${esc(fs.name)}" />
+                    <div>
+                      <strong>${esc(fs.fullName)}</strong>
+                      <div class="v2-fac-sub">三套30张预设卡组平均核算</div>
+                    </div>
+                  </div>
+                  <div class="v2-sp-hero-box">
+                    <span class="v2-sp-lbl">单卡平均 SP (改前 → 改后)</span>
+                    <div class="v2-sp-nums">
+                      <span class="old">${fs.beforeAvgCardSP.toFixed(2)}</span>
+                      <span class="arr">→</span>
+                      <strong class="new">${fs.afterAvgCardSP.toFixed(2)} SP</strong>
+                      <em class="delta">${dSign}${fs.deltaAvgCardSP.toFixed(2)}</em>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="v2-bars-pair">
+                  <div class="v2-bar-line">
+                    <span class="bl-tag">改前整套均值</span>
+                    <div class="bl-track"><div class="bl-fill before" style="width:${bPct}%;"></div></div>
+                    <span class="bl-val">${fs.beforeAvgDeckSP.toFixed(1)} SP</span>
+                  </div>
+                  <div class="v2-bar-line">
+                    <span class="bl-tag new">改后整套均值</span>
+                    <div class="bl-track"><div class="bl-fill after" style="width:${aPct}%;"></div></div>
+                    <strong class="bl-val new">${fs.afterAvgDeckSP.toFixed(1)} SP</strong>
+                  </div>
+                </div>
+
+                <div class="v2-fac-metrics-row">
+                  <span>💎 单费转化：<strong>${fs.beforeSpPerCost} → ${fs.afterSpPerCost} SP/费</strong></span>
+                  <span>📐 标准锚点倍率：<strong>${fs.beforeMult}x → ${fs.afterMult}x</strong></span>
+                </div>
+
+                ${fs.marqueeNote ? `<div class="v2-marquee-note">${esc(fs.marqueeNote)}</div>` : ""}
+              </div>
+            `;
+          }).join("")}
+        </div>
+      </section>
+    ` : "";
+
+    // 2) 全部 15 套可选卡组逐套「改前 vs 改后」对比表
+    const decksCmpHtml = cmp ? `
+      <section class="section-block">
+        <h3 class="section-title" style="margin-bottom:10px;">二、 全部 15 套可选预设卡组（五国 × 各 3 套）逐套「改前 vs 改后」对比明细</h3>
+        <div class="compact-table-wrap">
+          <table class="compact-table v2-decks-table">
+            <thead>
+              <tr>
+                <th>阵营与套牌名称 (30张)</th>
+                <th style="text-align:center;">均费</th>
+                <th style="text-align:center;">整套总 SP (改前 → 改后)</th>
+                <th style="text-align:center;">单卡平均 SP (改前 → 改后)</th>
+                <th style="text-align:center;">单费转化 SP/费</th>
+                <th style="text-align:center;">锚点倍率</th>
+                <th style="text-align:right;">总 SP 变化</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${cmp.allDecksComparison.map(dk => {
+                const up = dk.deltaTotalSP >= 0;
+                const sign = dk.deltaTotalSP > 0 ? "+" : "";
+                return `
+                  <tr style="border-left:4px solid ${esc(dk.accent)};">
+                    <td>
+                      <span class="ss-fac-badge" style="border-color:${esc(dk.accent)};color:${esc(dk.accent)};margin-right:6px;">${esc(dk.factionName)}</span>
+                      <strong>${esc(dk.deckName)}</strong>
+                    </td>
+                    <td style="text-align:center;">${esc(dk.avgCost)}</td>
+                    <td style="text-align:center;white-space:nowrap;">
+                      <span class="v2-old-inline">${dk.beforeTotalSP.toFixed(1)}</span> → <strong class="v2-new-inline">${dk.afterTotalSP.toFixed(1)}</strong>
+                    </td>
+                    <td style="text-align:center;white-space:nowrap;">
+                      <span class="v2-old-inline">${dk.beforeAvgCardSP.toFixed(2)}</span> → <strong class="v2-new-inline">${dk.afterAvgCardSP.toFixed(2)}</strong>
+                    </td>
+                    <td style="text-align:center;white-space:nowrap;">
+                      <span class="v2-old-inline">${dk.beforeSpPerCost.toFixed(2)}</span> → <strong>${dk.afterSpPerCost.toFixed(2)}</strong>
+                    </td>
+                    <td style="text-align:center;white-space:nowrap;">
+                      <span class="v2-old-inline">${dk.beforeMult.toFixed(2)}x</span> → <strong>${dk.afterMult.toFixed(2)}x</strong>
+                    </td>
+                    <td style="text-align:right;white-space:nowrap;">
+                      <span class="v2-delta-badge ${up ? "up" : "down"}">${sign}${dk.deltaTotalSP.toFixed(1)} SP</span>
+                    </td>
+                  </tr>
+                `;
+              }).join("")}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    ` : "";
 
     const sysHtml = PROP.systemProposals.map(sp => {
       const fb = ensureProposalFb(sp.id);
@@ -1544,49 +1674,74 @@
             </div>
           </div>
           <div class="prop-diff-grid">
-            <div class="prop-before"><span>调整前现状：</span>${esc(sp.before)}</div>
-            <div class="prop-after"><span>拟调整方案：</span><strong>${esc(sp.after)}</strong></div>
+            <div class="prop-before"><span>改前现状：</span>${esc(sp.before)}</div>
+            <div class="prop-after"><span>改后方案：</span><strong>${esc(sp.after)}</strong></div>
           </div>
-          <div class="prop-reason">💡 <strong>理论依据：</strong>${esc(sp.reason)}</div>
+          <div class="prop-reason">💡 <strong>设计逻辑：</strong>${esc(sp.reason)}</div>
           <input type="text" class="prop-comment-input" data-prop-note="${sp.id}"
-                 placeholder="💬 对此条系统规则有不同想法？直接在此输入反馈（自动保存）..."
+                 placeholder="💬 对此条规则有不同想法？在此输入反馈（自动保存）..."
                  value="${esc(fb.comment || "")}" />
         </div>
       `;
     }).join("");
 
+    // 单卡按痛点分类筛选计数
+    const catCounts = {
+      all: PROP.cardProposals.length,
+      range_nerf: PROP.cardProposals.filter(x => x.category === "range_nerf").length,
+      de_armor: PROP.cardProposals.filter(x => x.category === "de_armor").length,
+      low_buff: PROP.cardProposals.filter(x => x.category === "low_buff").length,
+      parity: PROP.cardProposals.filter(x => x.category === "parity").length
+    };
+
     const factionGroupsHtml = DATA.factions.map(fac => {
-      const list = PROP.cardProposals.filter(c => c.factionKey === fac.key);
+      const list = PROP.cardProposals.filter(c =>
+        c.factionKey === fac.key && (ui.propCatFilter === "all" || c.category === ui.propCatFilter)
+      );
       if (!list.length) return "";
       return `
         <div class="prop-faction-block">
           <div class="prop-faction-header" style="border-left:4px solid ${fac.accent};">
             <img src="${esc(fac.emblem)}" style="width:26px;height:26px;object-fit:contain;" />
-            <strong>${esc(fac.fullName)}（共 ${list.length} 张单卡数值校准提案）</strong>
+            <strong>${esc(fac.fullName)}（当前显示 ${list.length} 张调整单位）</strong>
           </div>
           <div class="prop-cards-list">
             ${list.map(cp => {
               const fb = ensureProposalFb(cp.id);
+              const rawC = rawCardMap[cp.cardId];
+              const evPair = cmp?.cardBeforeAfterMap?.[cp.cardId];
+              const bSp = evPair ? evPair.beforeEv.actualSP : null;
+              const aSp = evPair ? evPair.afterEv.actualSP : null;
+              const dSp = (bSp !== null && aSp !== null) ? Number((aSp - bSp).toFixed(1)) : 0;
+              const pillsHtml = (cp.diffs || []).map(renderDiffPill).join("");
+
               return `
                 <div class="proposal-card ${fb.decision === "approve" ? "dec-approve" : fb.decision === "reject" ? "dec-reject" : ""}">
                   <div class="prop-top-row">
-                    <div>
-                      <span class="prop-dir-tag">${esc(cp.direction)}</span>
-                      <strong class="prop-card-name">${esc(cp.cardName)}</strong>
+                    <div class="v2-card-head-left">
+                      ${rawC ? `<img class="v2-mini-thumb" src="${esc(rawC.art)}" alt="" />` : ""}
+                      <div>
+                        <div>
+                          <span class="prop-dir-tag">${esc(cp.direction)}</span>
+                          <strong class="prop-card-name">${esc(cp.cardName)}</strong>
+                          ${bSp !== null ? `<span class="v2-card-sp-tag ${dSp >= 0 ? "up" : "down"}">📐 ${bSp} → ${aSp} SP (${dSp >= 0 ? "+" : ""}${dSp})</span>` : ""}
+                        </div>
+                        ${pillsHtml ? `<div class="v2-diff-pills-row">${pillsHtml}</div>` : ""}
+                      </div>
                     </div>
                     <div class="prop-decision-btns">
                       <button type="button" class="prop-btn ${fb.decision === "approve" ? "active-app" : ""}" data-prop-dec="${cp.id}" data-val="approve">✅ 赞同</button>
                       <button type="button" class="prop-btn ${fb.decision === "reject" ? "active-rej" : ""}" data-prop-dec="${cp.id}" data-val="reject">✋ 保留原版</button>
-                      <button type="button" class="prop-btn" data-audit-edit-card="${cp.cardId}" data-audit-fk="${cp.factionKey}">🎛️ 手动微调</button>
+                      <button type="button" class="prop-btn" data-audit-edit-card="${cp.cardId}" data-audit-fk="${cp.factionKey}">🎛️ 微调</button>
                     </div>
                   </div>
                   <div class="prop-diff-grid">
-                    <div class="prop-before"><span>现行数值：</span>${esc(cp.beforeText)}</div>
-                    <div class="prop-after"><span>拟调数值：</span><strong>${esc(cp.afterText)}</strong></div>
+                    <div class="prop-before"><span>改前面板：</span>${esc(cp.beforeText)}</div>
+                    <div class="prop-after"><span>改后面板：</span><strong>${esc(cp.afterText)}</strong></div>
                   </div>
                   <div class="prop-reason">📐 <strong>调整理由：</strong>${esc(cp.reason)}</div>
                   <input type="text" class="prop-comment-input" data-prop-note="${cp.id}"
-                         placeholder="💬 想改成别的数值或保留某项属性？在此填写您的修改指令..."
+                         placeholder="💬 想改成别的数值？在此直接填写修改意见..."
                          value="${esc(fb.comment || "")}" />
                 </div>
               `;
@@ -1600,38 +1755,77 @@
       <section class="audit-hero-banner">
         <div class="audit-hero-head">
           <div>
-            <div class="audit-eyebrow">📋 待您审阅批复 · 已审阅标记：✅赞同 ${approvedCnt} / ✋不改 ${rejectedCnt} / 💬批注 ${commentedCnt}（共 ${totalItems} 项）</div>
+            <div class="audit-eyebrow">📋 v2.0 平衡改进方案 · 已标记：✅赞同 ${approvedCnt} / ✋不改 ${rejectedCnt} / 💬批注 ${commentedCnt}（共 ${totalItems} 项）</div>
             <h2>${esc(PROP.title)}</h2>
           </div>
         </div>
         <p class="audit-lead-text">${esc(PROP.leadSummary)}</p>
 
+        <!-- 四大关键改前 vs 改后量化指标卡 -->
+        <div class="v2-kpi-strip">
+          <div class="v2-kpi-box">
+            <span class="k-lbl">🎯 射程5 & 全图单位</span>
+            <strong class="k-val">3 种 → 0 种</strong>
+            <span class="k-sub">常规封顶3格 · 联动封顶4格</span>
+          </div>
+          <div class="v2-kpi-box">
+            <span class="k-lbl">🛡️ 莱茵常驻≥2甲卡</span>
+            <strong class="k-val">7 张 → 仅 3 张(T2)</strong>
+            <span class="k-sub">≤5费全员0~1甲 · 禁叠3甲</span>
+          </div>
+          <div class="v2-kpi-box">
+            <span class="k-lbl">⚡ ≤2攻刮痧战斗兵</span>
+            <strong class="k-val">4 种 → 0 种</strong>
+            <span class="k-sub">1费全员3攻 · 2费全员4~6攻</span>
+          </div>
+          <div class="v2-kpi-box highlight">
+            <span class="k-lbl">⚖️ 五国均卡 SP 最大极差</span>
+            <strong class="k-val">${cmp ? `${cmp.beforeSpread} → ${cmp.afterSpread}` : "2.27 → 0.16"} SP</strong>
+            <span class="k-sub">五国全部落在 25.82~25.98 SP/张</span>
+          </div>
+        </div>
+
         <div class="prop-toolbar-actions">
           ${reviewState.proposalPreviewActive ? `
             <button type="button" class="btn-big-cta" style="background:#dc2626;border-color:#fca5a5;color:#fff;" id="btnRevertProposalPreview">
-              ↺ 撤回提案预览 · 恢复调整前原版
+              ↺ 撤回 v2.0 预览 · 恢复调整前原版
             </button>
           ` : `
             <button type="button" class="btn-big-cta add-unit" id="btnApplyProposalPreview">
-              🧪 一键套用整套提案去沙盘试玩
+              🧪 一键套用 v2.0 方案进沙盘试玩
             </button>
           `}
-          <button type="button" class="btn-big-cta play-faction" id="btnCopyProposalFeedback">
-            📋 一键复制我的审阅反馈 (发给 AI)
+          <button type="button" class="btn-big-cta play-faction" id="btnApplyAndViewStrips">
+            📊 套用并去【纯数值横条】看全员前→后对比
+          </button>
+          <button type="button" class="btn-action gold" id="btnCopyProposalFeedback">
+            📋 复制我的审阅反馈
           </button>
           <button type="button" class="btn-action" id="btnApproveAllProps">
-            ✅ 全部一键标记为赞同
+            ✅ 全部标记赞同
           </button>
         </div>
       </section>
 
+      ${factionCmpHtml}
+      ${decksCmpHtml}
+
       <section class="section-block">
-        <h3 class="section-title" style="margin-bottom:12px;">一、 全局底层规则校准提案（4 项）</h3>
+        <h3 class="section-title" style="margin-bottom:12px;">三、 全局核心整改原则（4 项）</h3>
         <div class="prop-cards-list">${sysHtml}</div>
       </section>
 
       <section class="section-block">
-        <h3 class="section-title" style="margin-bottom:12px;">二、 五国重点失衡单卡具体调整方案（22 张）</h3>
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px;">
+          <h3 class="section-title" style="margin:0;">四、 逐张单位「改前 → 改后」红绿高亮对比清单（共 ${catCounts.all} 张）</h3>
+          <div class="sst-group">
+            <button type="button" class="sst-pill ${ui.propCatFilter === "all" ? "active" : ""}" data-prop-cat="all">全部改动 (${catCounts.all})</button>
+            <button type="button" class="sst-pill ${ui.propCatFilter === "range_nerf" ? "active" : ""}" data-prop-cat="range_nerf">🎯 砍超远射程 (${catCounts.range_nerf})</button>
+            <button type="button" class="sst-pill ${ui.propCatFilter === "de_armor" ? "active" : ""}" data-prop-cat="de_armor">🛡️ 莱茵/重甲卸甲 (${catCounts.de_armor})</button>
+            <button type="button" class="sst-pill ${ui.propCatFilter === "low_buff" ? "active" : ""}" data-prop-cat="low_buff">⚡ 1~2费增强 (${catCounts.low_buff})</button>
+            <button type="button" class="sst-pill ${ui.propCatFilter === "parity" ? "active" : ""}" data-prop-cat="parity">👑 王牌与平抑 (${catCounts.parity})</button>
+          </div>
+        </div>
         ${factionGroupsHtml}
       </section>
     `;
@@ -1859,6 +2053,23 @@
 
     document.getElementById("btnApplyProposalPreview")?.addEventListener("click", () => applyAllProposalsPreview(true));
     document.getElementById("btnRevertProposalPreview")?.addEventListener("click", () => applyAllProposalsPreview(false));
+
+    document.getElementById("btnApplyAndViewStrips")?.addEventListener("click", () => {
+      applyAllProposalsPreview(true);
+      ui.viewMode = "strips";
+      ui.stripScope = "all5";
+      ui.stripKind = "units";
+      ui.stripSort = "cost_asc";
+      setMainMode("cards");
+      showToast("📊 已套用 v2.0 方案并展开五国纯数值横条！黄色高亮格即为「原值→改后值」");
+    });
+
+    document.querySelectorAll("[data-prop-cat]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        ui.propCatFilter = btn.getAttribute("data-prop-cat");
+        renderWorkbench();
+      });
+    });
 
     document.getElementById("btnApproveAllProps")?.addEventListener("click", () => {
       const PROP = window.ST_BALANCE_PROPOSAL;

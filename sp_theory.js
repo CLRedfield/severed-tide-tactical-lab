@@ -291,8 +291,28 @@
 
     const specBonus = SPECIAL_CARD_BONUS[compiledCard.id];
     if (specBonus) {
-      traitSP += specBonus.sp;
-      parts.push(`🎖️${specBonus.label}`);
+      let spVal = specBonus.sp;
+      let spLbl = specBonus.label;
+      const effStr = String(compiledCard.effect || "");
+      // 动态感知 v2.0 平衡方案对特殊机制射程/护盾的调整，确保改前/改后实时核算 100% 精确一致
+      if (compiledCard.id === "GDI_07_guardTank" && arm <= 1) {
+        spVal += 1.5;
+        spLbl = "协同分担2伤&进场+2盾(+4)";
+      } else if (compiledCard.id === "GDI_09_cryoMortar" && !effStr.includes("提升至 4 格")) {
+        spVal = 1.5;
+        spLbl = "对标记+2伤不耗标(+1.5)";
+      } else if (compiledCard.id === "ZOCOM_04_ceramicGuard" && !effStr.includes("射程提升至 3 格")) {
+        spVal = 1.5;
+        spLbl = "力场内+1攻(+1.5)";
+      } else if (compiledCard.id === "ZOCOM_08_linTingxue" && effStr.includes("延长 1 格")) {
+        spVal = 2.5;
+        spLbl = "音叉友军贯穿+1&延距1格(+2.5)";
+      } else if (compiledCard.id === "NOD_10_prismCoastalGun" && !effStr.includes("无限射程")) {
+        spVal = 3.0;
+        spLbl = "信标折射(最大射4)&无反击(+3)";
+      }
+      traitSP += spVal;
+      parts.push(`🎖️${spLbl}`);
     }
 
     if (compiledCard.activeSkill) {
@@ -600,6 +620,179 @@
     }
   };
 
+  // 计算「改前原版 vs 套用 v2.0 平衡提案后」五国整体与全部 15 套预设卡组的精确对比数据
+  function computeBeforeAfterDeckComparison(customRejectMap = null) {
+    const DATA = window.SEVERED_TIDE_REVIEW_DATA;
+    const PROP = window.ST_BALANCE_PROPOSAL;
+    if (!DATA || !PROP) return null;
+
+    const overridesByCard = {};
+    for (const cp of (PROP.cardProposals || [])) {
+      if (customRejectMap && customRejectMap[cp.id]?.decision === "reject") continue;
+      overridesByCard[cp.cardId] = cp.overrides;
+    }
+
+    const inferQuickTraits = (card) => {
+      const kws = (card.keywords || []).join(" ") + " " + (card.effect || "");
+      const list = [];
+      if (kws.includes("窄轨急行")) list.push("railMove");
+      if (kws.includes("战线协同")) list.push("frontSynergy");
+      if (kws.includes("观测标记")) list.push("spotMark");
+      if (kws.includes("热能切裂")) list.push("thermalCut");
+      if (kws.includes("排烟掩护") || kws.includes("寒雾落弹")) list.push("mistGen");
+      if (kws.includes("稳固落锚")) list.push("anchored");
+      if (kws.includes("行军蓄能")) list.push("marchShield");
+      if (kws.includes("外骨骼焊修")) list.push("welder");
+      if (kws.includes("重甲援护")) list.push("zoc");
+      if (kws.includes("电磁超速穿甲")) list.push("railPierce");
+      if (kws.includes("声波贯穿 2")) list.push("sonic2");
+      if (kws.includes("声波贯穿 3") || kws.includes("声波贯穿 4") || kws.includes("声波贯穿 5")) list.push("sonic3");
+      if (kws.includes("陶瓷偏转")) list.push("ceramic");
+      if (kws.includes("移动净空源")) list.push("cleanAura");
+      if (kws.includes("震荡击退")) list.push("knockback");
+      if (kws.includes("光学迷彩") || kws.includes("永久迷彩")) list.push("camo");
+      if (kws.includes("高速破袭")) list.push("highSpeedRaid");
+      if (kws.includes("战后漂移") || kws.includes("极速漂移")) list.push("drift1");
+      if (kws.includes("命中瘫痪断电")) list.push("empHit");
+      if (kws.includes("持续引燃") || kws.includes("亡语泄漏引燃")) list.push("burn1");
+      if (kws.includes("白磷升阶")) list.push("burn2");
+      if (kws.includes("余烬引爆")) list.push("emberPop");
+      if (kws.includes("油罐殉爆")) list.push("oilDeath");
+      if (kws.includes("天生1阶剂量")) list.push("startDose1");
+      if (kws.includes("空降奇袭")) list.push("airdrop");
+      if (kws.includes("飞越岩脊")) list.push("flyRidge");
+      if (kws.includes("气垫悬浮") || kws.includes("两栖机动") || kws.includes("喷气越障")) list.push("hover");
+      if (kws.includes("进场+2护盾")) list.push("enterShield2");
+      if (kws.includes("迅捷出击(2格)")) list.push("rapid2");
+      else if (kws.includes("落地+1移") || kws.includes("迅捷出击(1格)")) list.push("rapid1");
+      if (kws.includes("反步兵+1") || kws.includes("攻击步兵 +1")) list.push("antiInf1");
+      if (kws.includes("反装甲+2")) list.push("antiVeh2");
+      if (kws.includes("攻城+3") || kws.includes("对建筑额外造成 +3") || kws.includes("+4对建筑")) list.push("siege3");
+      if (kws.includes("深海岩芯巨钻") || kws.includes("+5 伤害")) list.push("siege5");
+      if (kws.includes("曲射破掩体")) list.push("ignoreCover");
+      return list;
+    };
+
+    const compileCardRaw = (raw, ov) => {
+      const c = JSON.parse(JSON.stringify(raw));
+      if (ov) Object.assign(c, ov);
+      const pStr = String(c.power || "0").trim();
+      const pVal = parseInt(pStr, 10) || 0;
+      c.powerSupply = pVal > 0 ? pVal : 0;
+      c.powerDraw = pVal < 0 ? Math.abs(pVal) : 0;
+      c.mustBuildOn = String(c.prereq || "").includes("矿石") ? "tiberium" : "";
+      c.simTraits = inferQuickTraits(c);
+      return c;
+    };
+
+    const factionsSummary = [];
+    const allDecksComparison = [];
+    const cardBeforeAfterMap = {};
+
+    for (const fac of DATA.factions) {
+      const beforeMap = {};
+      const afterMap = {};
+      for (const rc of fac.cards) {
+        const bc = compileCardRaw(rc, null);
+        const ac = compileCardRaw(rc, overridesByCard[rc.id] || null);
+        const bev = evaluateCardSP(bc, fac.key);
+        const aev = evaluateCardSP(ac, fac.key);
+        beforeMap[rc.id] = { card: bc, ev: bev };
+        afterMap[rc.id] = { card: ac, ev: aev };
+        cardBeforeAfterMap[rc.id] = { beforeCard: bc, afterCard: ac, beforeEv: bev, afterEv: aev };
+      }
+
+      let bSumDeckSP = 0, aSumDeckSP = 0;
+      let bSumCardSP = 0, aSumCardSP = 0;
+      let bSumSpCost = 0, aSumSpCost = 0;
+      let bSumMult = 0, aSumMult = 0;
+      const facDecks = [];
+
+      for (const pr of (fac.deckPresets || [])) {
+        let bTotSP = 0, aTotSP = 0, bBud = 0, aBud = 0, bCost = 0, aCost = 0, cntAll = 0;
+        for (const [cid, cnt] of Object.entries(pr.counts)) {
+          if (!cnt || !beforeMap[cid]) continue;
+          const bItem = beforeMap[cid];
+          const aItem = afterMap[cid];
+          bTotSP += bItem.ev.actualSP * cnt;
+          aTotSP += aItem.ev.actualSP * cnt;
+          bBud += bItem.ev.budgetSP * cnt;
+          aBud += aItem.ev.budgetSP * cnt;
+          bCost += bItem.card.cost * cnt;
+          aCost += aItem.card.cost * cnt;
+          cntAll += cnt;
+        }
+        const n = Math.max(1, cntAll);
+        const row = {
+          factionKey: fac.key,
+          factionName: fac.name,
+          accent: fac.accent,
+          emblem: fac.emblem,
+          deckId: pr.id,
+          deckName: pr.name,
+          deckDesc: pr.desc,
+          totalCards: cntAll,
+          avgCost: (aCost / n).toFixed(2),
+          beforeTotalSP: Number(bTotSP.toFixed(1)),
+          afterTotalSP: Number(aTotSP.toFixed(1)),
+          deltaTotalSP: Number((aTotSP - bTotSP).toFixed(1)),
+          beforeAvgCardSP: Number((bTotSP / n).toFixed(2)),
+          afterAvgCardSP: Number((aTotSP / n).toFixed(2)),
+          deltaAvgCardSP: Number(((aTotSP - bTotSP) / n).toFixed(2)),
+          beforeSpPerCost: Number((bTotSP / Math.max(1, bCost)).toFixed(2)),
+          afterSpPerCost: Number((aTotSP / Math.max(1, aCost)).toFixed(2)),
+          beforeMult: Number((bTotSP / Math.max(1, bBud)).toFixed(2)),
+          afterMult: Number((aTotSP / Math.max(1, aBud)).toFixed(2))
+        };
+        facDecks.push(row);
+        allDecksComparison.push(row);
+
+        bSumDeckSP += row.beforeTotalSP;
+        aSumDeckSP += row.afterTotalSP;
+        bSumCardSP += row.beforeAvgCardSP;
+        aSumCardSP += row.afterAvgCardSP;
+        bSumSpCost += row.beforeSpPerCost;
+        aSumSpCost += row.afterSpPerCost;
+        bSumMult += row.beforeMult;
+        aSumMult += row.afterMult;
+      }
+
+      const dCnt = Math.max(1, facDecks.length);
+      factionsSummary.push({
+        key: fac.key,
+        name: fac.name,
+        fullName: fac.fullName,
+        accent: fac.accent,
+        emblem: fac.emblem,
+        marqueeNote: PROP.factionMarqueeNotes?.[fac.key] || "",
+        beforeAvgDeckSP: Number((bSumDeckSP / dCnt).toFixed(1)),
+        afterAvgDeckSP: Number((aSumDeckSP / dCnt).toFixed(1)),
+        deltaAvgDeckSP: Number(((aSumDeckSP - bSumDeckSP) / dCnt).toFixed(1)),
+        beforeAvgCardSP: Number((bSumCardSP / dCnt).toFixed(2)),
+        afterAvgCardSP: Number((aSumCardSP / dCnt).toFixed(2)),
+        deltaAvgCardSP: Number(((aSumCardSP - bSumCardSP) / dCnt).toFixed(2)),
+        beforeSpPerCost: Number((bSumSpCost / dCnt).toFixed(2)),
+        afterSpPerCost: Number((aSumSpCost / dCnt).toFixed(2)),
+        beforeMult: Number((bSumMult / dCnt).toFixed(2)),
+        afterMult: Number((aSumMult / dCnt).toFixed(2)),
+        decks: facDecks
+      });
+    }
+
+    const bVals = factionsSummary.map(f => f.beforeAvgCardSP);
+    const aVals = factionsSummary.map(f => f.afterAvgCardSP);
+    const beforeSpread = Number((Math.max(...bVals) - Math.min(...bVals)).toFixed(2));
+    const afterSpread = Number((Math.max(...aVals) - Math.min(...aVals)).toFixed(2));
+
+    return {
+      factionsSummary,
+      allDecksComparison,
+      cardBeforeAfterMap,
+      beforeSpread,
+      afterSpread
+    };
+  }
+
   window.ST_SP_THEORY = {
     getStandardBudgetSP,
     STANDARD_MELEE_ANCHORS,
@@ -607,6 +800,7 @@
     calcRangeSP,
     calcMobilitySP,
     evaluateCardSP,
-    computeFullBalanceReport
+    computeFullBalanceReport,
+    computeBeforeAfterDeckComparison
   };
 })();
