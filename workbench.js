@@ -27,6 +27,7 @@
     customCards: {},
     proposalFeedback: {}, // { [propId]: { decision: "approve"|"reject"|"pending", comment: "" } }
     proposalPreviewActive: false,
+    appliedProposalVersion: "",
     settings: {
       useEditedInSim: true,
       allowFlexDeck: true
@@ -107,6 +108,7 @@
   }
 
   function isFieldModified(item, field) {
+    if (field === "_proposalApplied" || field === "spellPartsOverride") return false;
     const ov = reviewState.itemEdits[item.id]?.overrides;
     if (!ov || ov[field] === undefined || ov[field] === "") return false;
     return String(ov[field]) !== String(item[field] ?? "");
@@ -309,9 +311,11 @@
         arm: effectiveVal(c, "arm", ignore) !== null && effectiveVal(c, "arm", ignore) !== "" && effectiveVal(c, "arm", ignore) !== undefined ? Number(effectiveVal(c, "arm", ignore)) : 0,
         mov: effectiveVal(c, "mov", ignore) !== null && effectiveVal(c, "mov", ignore) !== "" && effectiveVal(c, "mov", ignore) !== undefined ? Number(effectiveVal(c, "mov", ignore)) : 0,
         rng: effectiveVal(c, "rng", ignore) !== null && effectiveVal(c, "rng", ignore) !== "" && effectiveVal(c, "rng", ignore) !== undefined ? Number(effectiveVal(c, "rng", ignore)) : 1,
-        keywords: c.keywords || [],
+        keywords: effectiveVal(c, "keywords", ignore) || c.keywords || [],
         simTraits: getEffectiveTraits(c, ignore),
         simSpell: (!ignore && ed?.simSpell) ? ed.simSpell : (c.simSpell || null),
+        spellSpOverride: (!ignore && ed?.overrides?.spellSpOverride !== undefined) ? ed.overrides.spellSpOverride : (c.spellSpOverride ?? null),
+        spellPartsOverride: (!ignore && ed?.overrides?.spellPartsOverride !== undefined) ? ed.overrides.spellPartsOverride : (c.spellPartsOverride ?? null),
         effect: effectiveVal(c, "effect", ignore) || "",
         overdriveDesc: c.overdriveDesc || "",
         activeSkill: c.activeSkill ? {
@@ -406,8 +410,13 @@
       }
     } catch (_) {}
 
+    // 若本机存档曾开启上一版(v2.0)提案预览，自动同步刷新至最新(v2.1)提案，清理已被撤回的2费与传说卡旧覆盖
+    if (reviewState.proposalPreviewActive && window.ST_BALANCE_PROPOSAL && reviewState.appliedProposalVersion !== window.ST_BALANCE_PROPOSAL.version) {
+      syncProposalOverridesSilent(true);
+    }
+
     // 立即同步首屏渲染（0毫秒白屏等待），后台连接本地服务若发现更新再热刷新
-    // 支持 URL #audit 直达 v2.0 改前vs改后对比看板
+    // 支持 URL #audit 直达 v2.1 改前vs改后对比看板
     if (window.location.hash === "#audit") {
       ui.mainMode = "audit";
       ui.auditSubTab = "proposal";
@@ -1480,23 +1489,40 @@
     return reviewState.proposalFeedback[propId];
   }
 
-  function applyAllProposalsPreview(enable) {
+  function syncProposalOverridesSilent(enable) {
     const PROP = window.ST_BALANCE_PROPOSAL;
     if (!PROP) return;
-    // 先清理可能残留的上一版预览键（保留 count 与用户自定义项）
-    const statFields = ["atk", "hp", "arm", "mov", "rng", "cost", "overdriveCost", "effect", "keywords"];
-    for (const cp of PROP.cardProposals) {
-      const ed = ensureEdit(cp.cardId);
-      statFields.forEach(k => { if (cp.overrides[k] !== undefined || !enable) delete ed.overrides[k]; });
-      const fb = reviewState.proposalFeedback?.[cp.id];
-      if (enable && fb?.decision !== "reject") {
-        Object.entries(cp.overrides).forEach(([k, v]) => { ed.overrides[k] = v; });
+    const statFields = ["atk", "hp", "arm", "mov", "rng", "cost", "overdriveCost", "subtitle", "effect", "keywords", "spellSpOverride", "spellPartsOverride", "_proposalApplied"];
+    // 清理所有卡牌上由上一版提案写入的字段（保留 count 与用户自定义项）
+    for (const fac of DATA.factions) {
+      for (const rc of fac.cards) {
+        const ed = reviewState.itemEdits?.[rc.id];
+        if (!ed || !ed.overrides) continue;
+        if (ed.overrides._proposalApplied || reviewState.proposalPreviewActive) {
+          statFields.forEach(k => delete ed.overrides[k]);
+        }
       }
     }
+    if (enable) {
+      for (const cp of PROP.cardProposals) {
+        const fb = reviewState.proposalFeedback?.[cp.id];
+        if (fb?.decision === "reject") continue;
+        const ed = ensureEdit(cp.cardId);
+        Object.entries(cp.overrides).forEach(([k, v]) => { ed.overrides[k] = v; });
+        ed.overrides._proposalApplied = true;
+      }
+      reviewState.appliedProposalVersion = PROP.version;
+    } else {
+      reviewState.appliedProposalVersion = "";
+    }
     reviewState.proposalPreviewActive = !!enable;
+  }
+
+  function applyAllProposalsPreview(enable) {
+    syncProposalOverridesSilent(enable);
     schedulePersist();
     renderWorkbench();
-    showToast(enable ? "🧪 已套用 v2.0 平衡调整方案！可去【实战模拟】或【纯数值横条】查看改前→改后高亮" : "↺ 已撤回提案预览，恢复调整前原版数值");
+    showToast(enable ? "🧪 已套用 v2.1 平衡调整方案！可去【实战模拟】或【纯数值横条】查看改前→改后高亮" : "↺ 已撤回提案预览，恢复调整前原版数值");
   }
 
   function buildProposalFeedbackMarkdown() {
@@ -1530,7 +1556,7 @@
   function renderDiffPill(diffStr) {
     const isUp = /(\d+)\s*→\s*(\d+)/.test(diffStr)
       ? Number(RegExp.$2) > Number(RegExp.$1)
-      : diffStr.includes("+") && !diffStr.includes("取消");
+      : (diffStr.includes("+") || diffStr.includes("保留") || diffStr.includes("新增") || diffStr.includes("加装")) && !diffStr.includes("取消");
     return `<span class="v2-diff-pill ${isUp ? "up" : "down"}">${isUp ? "▲ " : "▼ "}${esc(diffStr)}</span>`;
   }
 
@@ -1691,7 +1717,7 @@
       range_nerf: PROP.cardProposals.filter(x => x.category === "range_nerf").length,
       de_armor: PROP.cardProposals.filter(x => x.category === "de_armor").length,
       low_buff: PROP.cardProposals.filter(x => x.category === "low_buff").length,
-      parity: PROP.cardProposals.filter(x => x.category === "parity").length
+      deck_buff: PROP.cardProposals.filter(x => x.category === "deck_buff").length
     };
 
     const factionGroupsHtml = DATA.factions.map(fac => {
@@ -1755,7 +1781,7 @@
       <section class="audit-hero-banner">
         <div class="audit-hero-head">
           <div>
-            <div class="audit-eyebrow">📋 v2.0 平衡改进方案 · 已标记：✅赞同 ${approvedCnt} / ✋不改 ${rejectedCnt} / 💬批注 ${commentedCnt}（共 ${totalItems} 项）</div>
+            <div class="audit-eyebrow">📋 v2.1 全卡组 800+ SP 平衡方案 · 已标记：✅赞同 ${approvedCnt} / ✋不改 ${rejectedCnt} / 💬批注 ${commentedCnt}（共 ${totalItems} 项）</div>
             <h2>${esc(PROP.title)}</h2>
           </div>
         </div>
@@ -1764,35 +1790,35 @@
         <!-- 四大关键改前 vs 改后量化指标卡 -->
         <div class="v2-kpi-strip">
           <div class="v2-kpi-box">
-            <span class="k-lbl">🎯 射程5 & 全图单位</span>
-            <strong class="k-val">3 种 → 0 种</strong>
-            <span class="k-sub">常规封顶3格 · 联动封顶4格</span>
+            <span class="k-lbl">🎯 非传说超远射程</span>
+            <strong class="k-val">射5/全图 → 0 种</strong>
+            <span class="k-sub">★传说卡100%恢复特殊射程</span>
           </div>
           <div class="v2-kpi-box">
             <span class="k-lbl">🛡️ 莱茵常驻≥2甲卡</span>
             <strong class="k-val">7 张 → 仅 3 张(T2)</strong>
-            <span class="k-sub">≤5费全员0~1甲 · 禁叠3甲</span>
+            <span class="k-sub">卸甲补蓝盾 · 套均稳居 856 SP</span>
           </div>
           <div class="v2-kpi-box">
-            <span class="k-lbl">⚡ ≤2攻刮痧战斗兵</span>
-            <strong class="k-val">4 种 → 0 种</strong>
-            <span class="k-sub">1费全员3攻 · 2费全员4~6攻</span>
+            <span class="k-lbl">⚡ 1~2费梯度校准</span>
+            <strong class="k-val">1费 2攻/5~6血</strong>
+            <span class="k-sub">9张2费兵全员恢复原值不越级</span>
           </div>
           <div class="v2-kpi-box highlight">
-            <span class="k-lbl">⚖️ 五国均卡 SP 最大极差</span>
-            <strong class="k-val">${cmp ? `${cmp.beforeSpread} → ${cmp.afterSpread}` : "2.27 → 0.16"} SP</strong>
-            <span class="k-sub">五国全部落在 25.82~25.98 SP/张</span>
+            <span class="k-lbl">🚀 15套卡组 800+ SP 托底</span>
+            <strong class="k-val">${cmp ? `${cmp.under800BeforeCount}套<800 → ${cmp.under800AfterCount}套` : "5套<800 → 0套"}</strong>
+            <span class="k-sub">全员 ${cmp ? `${cmp.minAfterDeckSP}~${cmp.maxAfterDeckSP}` : "815~900"} SP · 均卡极差 ${cmp ? cmp.afterSpread : "0.19"} SP</span>
           </div>
         </div>
 
         <div class="prop-toolbar-actions">
           ${reviewState.proposalPreviewActive ? `
             <button type="button" class="btn-big-cta" style="background:#dc2626;border-color:#fca5a5;color:#fff;" id="btnRevertProposalPreview">
-              ↺ 撤回 v2.0 预览 · 恢复调整前原版
+              ↺ 撤回 v2.1 预览 · 恢复调整前原版
             </button>
           ` : `
             <button type="button" class="btn-big-cta add-unit" id="btnApplyProposalPreview">
-              🧪 一键套用 v2.0 方案进沙盘试玩
+              🧪 一键套用 v2.1 方案进沙盘试玩
             </button>
           `}
           <button type="button" class="btn-big-cta play-faction" id="btnApplyAndViewStrips">
@@ -1817,13 +1843,13 @@
 
       <section class="section-block">
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px;">
-          <h3 class="section-title" style="margin:0;">四、 逐张单位「改前 → 改后」红绿高亮对比清单（共 ${catCounts.all} 张）</h3>
+          <h3 class="section-title" style="margin:0;">四、 逐张卡牌「改前 → 改后」红绿高亮对比清单（共 ${catCounts.all} 张）</h3>
           <div class="sst-group">
             <button type="button" class="sst-pill ${ui.propCatFilter === "all" ? "active" : ""}" data-prop-cat="all">全部改动 (${catCounts.all})</button>
-            <button type="button" class="sst-pill ${ui.propCatFilter === "range_nerf" ? "active" : ""}" data-prop-cat="range_nerf">🎯 砍超远射程 (${catCounts.range_nerf})</button>
-            <button type="button" class="sst-pill ${ui.propCatFilter === "de_armor" ? "active" : ""}" data-prop-cat="de_armor">🛡️ 莱茵/重甲卸甲 (${catCounts.de_armor})</button>
-            <button type="button" class="sst-pill ${ui.propCatFilter === "low_buff" ? "active" : ""}" data-prop-cat="low_buff">⚡ 1~2费增强 (${catCounts.low_buff})</button>
-            <button type="button" class="sst-pill ${ui.propCatFilter === "parity" ? "active" : ""}" data-prop-cat="parity">👑 王牌与平抑 (${catCounts.parity})</button>
+            <button type="button" class="sst-pill ${ui.propCatFilter === "range_nerf" ? "active" : ""}" data-prop-cat="range_nerf">🎯 砍非传说超远射程 (${catCounts.range_nerf})</button>
+            <button type="button" class="sst-pill ${ui.propCatFilter === "de_armor" ? "active" : ""}" data-prop-cat="de_armor">🛡️ 莱茵卸重甲 (${catCounts.de_armor})</button>
+            <button type="button" class="sst-pill ${ui.propCatFilter === "low_buff" ? "active" : ""}" data-prop-cat="low_buff">⚡ 1费2攻5~6血 (${catCounts.low_buff})</button>
+            <button type="button" class="sst-pill ${ui.propCatFilter === "deck_buff" ? "active" : ""}" data-prop-cat="deck_buff">🚀 弱势卡组补强上800+ (${catCounts.deck_buff})</button>
           </div>
         </div>
         ${factionGroupsHtml}

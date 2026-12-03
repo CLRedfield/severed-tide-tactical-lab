@@ -228,6 +228,10 @@
         else if (tpl === "buff_ally") { actualSP = pwr * 1.5 + 3; parts.push(`⚡友军回血加盾强化 (+${actualSP.toFixed(1)})`); }
         else if (tpl === "buff_all") { actualSP = pwr * 5 + 6; parts.push(`🚩全场部队集体增益 (+${actualSP.toFixed(1)})`); }
         else { actualSP = 6; parts.push(`🗺️铺设战场地形 (+6)`); }
+      } else if (compiledCard.spellSpOverride !== undefined && compiledCard.spellSpOverride !== null) {
+        actualSP = Number(compiledCard.spellSpOverride);
+        const ovParts = Array.isArray(compiledCard.spellPartsOverride) ? compiledCard.spellPartsOverride : (SPELL_SP_TABLE[compiledCard.id]?.parts || []);
+        ovParts.forEach(p => parts.push(p));
       } else if (SPELL_SP_TABLE[compiledCard.id]) {
         const preset = SPELL_SP_TABLE[compiledCard.id];
         actualSP = preset.sp;
@@ -783,13 +787,25 @@
     const aVals = factionsSummary.map(f => f.afterAvgCardSP);
     const beforeSpread = Number((Math.max(...bVals) - Math.min(...bVals)).toFixed(2));
     const afterSpread = Number((Math.max(...aVals) - Math.min(...aVals)).toFixed(2));
+    const bDeckVals = allDecksComparison.map(d => d.beforeTotalSP);
+    const aDeckVals = allDecksComparison.map(d => d.afterTotalSP);
+    const under800BeforeCount = bDeckVals.filter(v => v < 795).length;
+    const under800AfterCount = aDeckVals.filter(v => v < 795).length;
+    const minBeforeDeckSP = Number(Math.min(...bDeckVals).toFixed(1));
+    const minAfterDeckSP = Number(Math.min(...aDeckVals).toFixed(1));
+    const maxAfterDeckSP = Number(Math.max(...aDeckVals).toFixed(1));
 
     return {
       factionsSummary,
       allDecksComparison,
       cardBeforeAfterMap,
       beforeSpread,
-      afterSpread
+      afterSpread,
+      under800BeforeCount,
+      under800AfterCount,
+      minBeforeDeckSP,
+      minAfterDeckSP,
+      maxAfterDeckSP
     };
   }
 
