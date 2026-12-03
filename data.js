@@ -89,9 +89,9 @@ window.SEVERED_TIDE_REVIEW_DATA = {
       ],
       hqBuildings: [
         { id: "GDI_HQ", slot: "基地", kind: "hq_build", techTier: "T0", name: "北岸指挥所", cost: 0, power: "0", hp: 24, arm: 2, prereq: "开局自带部署", effect: "主基地（摧毁即战败），天然作为后方窄轨总站。风间凛觉醒后 +6 耐久并解锁自卫铁道炮（ATK 4 / RNG 3）。", art: "./assets/Outpost/hq_portrait.png" },
-        { id: "GDI_BAR", slot: "直建①", kind: "hq_build", techTier: "T1", name: "北陆守备营", cost: 2, power: "-1", hp: 8, arm: 0, prereq: "点击大本营直建", effect: "解锁 T1 步兵部署（守备步枪班、绯刃破拆班、★神谷绯奈），并作为前线窄轨瞬移站点。", art: "./assets/Outpost/infantry_portrait.png" },
-        { id: "GDI_FAC", slot: "直建②", kind: "hq_build", techTier: "T1", name: "车辆检修厂", cost: 3, power: "-2", hp: 10, arm: 0, prereq: "点击大本营直建", effect: "解锁 T1 载具部署（雪线烟雾轨道车、八九式守备坦克），同时连通窄轨网。", art: "./assets/Outpost/vehicle_portrait.png" },
-        { id: "GDI_TECH", slot: "直建③", kind: "hq_build", techTier: "T2", name: "铁路炮械所", cost: 4, power: "-2", hp: 8, arm: 0, prereq: "需已建守备营或检修厂", effect: "解锁 T2 决战单位（北陆寒雾迫击炮排、吹雪铁道重炮、★冰室茜）并点亮总部二技能【赤星战线动员】。", art: "./assets/Outpost/tech_portrait.png" }
+        { id: "GDI_BAR", slot: "直建①", kind: "hq_build", techTier: "T1", name: "北陆守备营", cost: 2, power: "-1", hp: 8, arm: 0, prereq: "点击大本营直建（建后整体多冷却1回合）", effect: "解锁 T1 步兵部署（守备步枪班、绯刃破拆班、★神谷绯奈），并作为前线窄轨瞬移站点。", art: "./assets/Outpost/infantry_portrait.png" },
+        { id: "GDI_FAC", slot: "直建②", kind: "hq_build", techTier: "T1", name: "车辆检修厂", cost: 4, power: "-2", hp: 10, arm: 0, prereq: "点击大本营直建（建后整体多冷却1回合）", effect: "解锁 T1 载具部署（雪线烟雾轨道车、八九式守备坦克），同时连通窄轨网。", art: "./assets/Outpost/vehicle_portrait.png" },
+        { id: "GDI_TECH", slot: "直建③", kind: "hq_build", techTier: "T2", name: "铁路炮械所", cost: 7, power: "-2", hp: 8, arm: 0, prereq: "需已建守备营或检修厂（建后整体多冷却1回合）", effect: "解锁 T2 决战单位（北陆寒雾迫击炮排、吹雪铁道重炮、★冰室茜）并点亮总部二技能【赤星战线动员】。", art: "./assets/Outpost/tech_portrait.png" }
       ],
       cards: [
         {
@@ -400,9 +400,9 @@ window.SEVERED_TIDE_REVIEW_DATA = {
       ],
       hqBuildings: [
         { id: "ST_HQ", slot: "基地", kind: "hq_build", techTier: "T0", name: "黑森远征部", cost: 0, power: "0", hp: 26, arm: 2, prereq: "开局自带部署", effect: "全游戏最高耐久要塞总部（26 HP / 2 ARM）。阿黛尔觉醒后 +8 耐久并解锁远征磁轨主炮（ATK 5 / RNG 4，超速穿甲）。", art: "./assets/StructureModels/Rhine/hq_portrait.png" },
-        { id: "ST_WORK", slot: "直建①", kind: "hq_build", techTier: "T1", name: "外骨骼工坊", cost: 2, power: "-1", hp: 8, arm: 0, prereq: "点击大本营直建", effect: "仅生产战地工程辅助人员（黑森外骨骼焊修组、★克拉拉·魏斯）。", art: "./assets/StructureModels/Rhine/infantry_portrait.png" },
-        { id: "ST_FAC", slot: "直建②", kind: "hq_build", techTier: "T1", name: "液压装配厂", cost: 3, power: "-2", hp: 10, arm: 0, prereq: "点击大本营直建（重工优先特权！）", effect: "建成即自带 +2 护盾(Guard)！无需工坊前置即可直开全部 T1 步行机甲（猎犬、狂獾钻机、灰豹）与轨道炮哨位。", art: "./assets/StructureModels/Rhine/vehicle_portrait.png" },
-        { id: "ST_TECH", slot: "直建③", kind: "hq_build", techTier: "T2", name: "装甲试制厂", cost: 4, power: "-2", hp: 8, arm: 0, prereq: "需已建装配厂或工坊", effect: "解锁全部 T2 四足泰坦机甲（壁垒法拉第重盾机甲、铁砧轨道炮车、★希尔德）及总部二技能。", art: "./assets/StructureModels/Rhine/tech_portrait.png" }
+        { id: "ST_WORK", slot: "直建①", kind: "hq_build", techTier: "T1", name: "外骨骼工坊", cost: 2, power: "-1", hp: 8, arm: 0, prereq: "点击大本营直建（建后整体多冷却1回合）", effect: "仅生产战地工程辅助人员（黑森外骨骼焊修组、★克拉拉·魏斯）。", art: "./assets/StructureModels/Rhine/infantry_portrait.png" },
+        { id: "ST_FAC", slot: "直建②", kind: "hq_build", techTier: "T1", name: "液压装配厂", cost: 4, power: "-2", hp: 10, arm: 0, prereq: "点击大本营直建（重工优先·建后多冷却1回合）", effect: "建成即自带 +2 护盾(Guard)！无需工坊前置即可直开全部 T1 步行机甲（猎犬、狂獾钻机、灰豹）与轨道炮哨位。", art: "./assets/StructureModels/Rhine/vehicle_portrait.png" },
+        { id: "ST_TECH", slot: "直建③", kind: "hq_build", techTier: "T2", name: "装甲试制厂", cost: 7, power: "-2", hp: 8, arm: 0, prereq: "需已建装配厂或工坊（建后整体多冷却1回合）", effect: "解锁全部 T2 四足泰坦机甲（壁垒法拉第重盾机甲、铁砧轨道炮车、★希尔德）及总部二技能。", art: "./assets/StructureModels/Rhine/tech_portrait.png" }
       ],
       cards: [
         {
@@ -711,9 +711,9 @@ window.SEVERED_TIDE_REVIEW_DATA = {
       ],
       hqBuildings: [
         { id: "ZOCOM_HQ", slot: "基地", kind: "hq_build", techTier: "T0", name: "援防指挥所", cost: 0, power: "0", hp: 24, arm: 2, prereq: "开局自带部署", effect: "主基地。沈惊澜觉醒后 +6 耐久并解锁定向声波主炮（ATK 4 / RNG 3，整轴贯穿 2）。", art: "./assets/StructureModels/Tenglong/hq_portrait.png" },
-        { id: "ZOCOM_BAR", slot: "直建①", kind: "hq_build", techTier: "T1", name: "合成营营房", cost: 2, power: "-1", hp: 8, arm: 0, prereq: "点击大本营直建", effect: "解锁 T1 防化与声学步兵（白瓷防化卫戍班、重锤声波破障班、★林听雪）。", art: "./assets/StructureModels/Tenglong/infantry_portrait.png" },
-        { id: "ZOCOM_FAC", slot: "直建②", kind: "hq_build", techTier: "T1", name: "重装车辆厂", cost: 3, power: "-2", hp: 9, arm: 0, prereq: "点击大本营直建", effect: "解锁 T1 声波与力场战车（破浪净空声波车、玄武谐振力场车）。", art: "./assets/StructureModels/Tenglong/vehicle_portrait.png" },
-        { id: "ZOCOM_TECH", slot: "直建③", kind: "hq_build", techTier: "T2", name: "净空技术所", cost: 4, power: "-2", hp: 7, arm: 0, prereq: "需已建营房或车辆厂", effect: "解锁 T2 战略部队（赤星重装防化排、惊蛰四足共振重炮、★霍镇岳）及总部二技能。", art: "./assets/StructureModels/Tenglong/tech_portrait.png" }
+        { id: "ZOCOM_BAR", slot: "直建①", kind: "hq_build", techTier: "T1", name: "合成营营房", cost: 2, power: "-1", hp: 8, arm: 0, prereq: "点击大本营直建（建后整体多冷却1回合）", effect: "解锁 T1 防化与声学步兵（白瓷防化卫戍班、重锤声波破障班、★林听雪）。", art: "./assets/StructureModels/Tenglong/infantry_portrait.png" },
+        { id: "ZOCOM_FAC", slot: "直建②", kind: "hq_build", techTier: "T1", name: "重装车辆厂", cost: 4, power: "-2", hp: 9, arm: 0, prereq: "点击大本营直建（建后整体多冷却1回合）", effect: "解锁 T1 声波与力场战车（破浪净空声波车、玄武谐振力场车）。", art: "./assets/StructureModels/Tenglong/vehicle_portrait.png" },
+        { id: "ZOCOM_TECH", slot: "直建③", kind: "hq_build", techTier: "T2", name: "净空技术所", cost: 7, power: "-2", hp: 7, arm: 0, prereq: "需已建营房或车辆厂（建后整体多冷却1回合）", effect: "解锁 T2 战略部队（赤星重装防化排、惊蛰四足共振重炮、★霍镇岳）及总部二技能。", art: "./assets/StructureModels/Tenglong/tech_portrait.png" }
       ],
       cards: [
         {
@@ -1022,9 +1022,9 @@ window.SEVERED_TIDE_REVIEW_DATA = {
       ],
       hqBuildings: [
         { id: "NOD_HQ", slot: "基地", kind: "hq_build", techTier: "T0", name: "港务指挥所", cost: 0, power: "0", hp: 22, arm: 1, prereq: "开局自带部署", effect: "主基地（22 HP / 1 ARM，偏脆鼓励主动进攻）。潮见凪觉醒后 +6 耐久并解锁岸防导引激光炮（ATK 4 / RNG 4）。", art: "./assets/StructureModels/AzureMist/hq_portrait.png" },
-        { id: "NOD_BAR", slot: "直建①", kind: "hq_build", techTier: "T1", name: "码头警备营", cost: 2, power: "-1", hp: 6, arm: 0, prereq: "点击大本营直建", effect: "解锁 T1 港务快反与水鬼渗透步兵（栈桥快反警备组、深水渗透蛙人班）。", art: "./assets/StructureModels/AzureMist/infantry_portrait.png" },
-        { id: "NOD_FAC", slot: "直建②", kind: "hq_build", techTier: "T1", name: "船坞快艇车厂", cost: 3, power: "-2", hp: 8, arm: 0, prereq: "点击大本营直建", effect: "解锁 T1 飙车与气垫游击载具（黑潮侦巡火箭摩托、海蜃全息诱饵气垫车、★鸣海萤）。", art: "./assets/StructureModels/AzureMist/vehicle_portrait.png" },
-        { id: "NOD_TECH", slot: "直建③", kind: "hq_build", techTier: "T2", name: "冷链调度中心", cost: 4, power: "-2", hp: 6, arm: 0, prereq: "需已建警备营或车厂", effect: "解锁 T2 黑客与全图折射武器（冷链电子干扰车、断潮棱镜岸防激光车、★久世澪）及总部二技能。", art: "./assets/StructureModels/AzureMist/tech_portrait.png" }
+        { id: "NOD_BAR", slot: "直建①", kind: "hq_build", techTier: "T1", name: "码头警备营", cost: 2, power: "-1", hp: 6, arm: 0, prereq: "点击大本营直建（建后整体多冷却1回合）", effect: "解锁 T1 港务快反与水鬼渗透步兵（栈桥快反警备组、深水渗透蛙人班）。", art: "./assets/StructureModels/AzureMist/infantry_portrait.png" },
+        { id: "NOD_FAC", slot: "直建②", kind: "hq_build", techTier: "T1", name: "船坞快艇车厂", cost: 4, power: "-2", hp: 8, arm: 0, prereq: "点击大本营直建（建后整体多冷却1回合）", effect: "解锁 T1 飙车与气垫游击载具（黑潮侦巡火箭摩托、海蜃全息诱饵气垫车、★鸣海萤）。", art: "./assets/StructureModels/AzureMist/vehicle_portrait.png" },
+        { id: "NOD_TECH", slot: "直建③", kind: "hq_build", techTier: "T2", name: "冷链调度中心", cost: 7, power: "-2", hp: 6, arm: 0, prereq: "需已建警备营或车厂（建后整体多冷却1回合）", effect: "解锁 T2 黑客与折射武器（冷链电子干扰车、断潮棱镜岸防激光车、★久世澪）及总部二技能。", art: "./assets/StructureModels/AzureMist/tech_portrait.png" }
       ],
       cards: [
         {
@@ -1333,9 +1333,9 @@ window.SEVERED_TIDE_REVIEW_DATA = {
       ],
       hqBuildings: [
         { id: "BH_HQ", slot: "基地", kind: "hq_build", techTier: "T0", name: "驻岛指挥部", cost: 0, power: "0", hp: 22, arm: 1, prereq: "开局自带部署", effect: "主基地。伊芙琳觉醒后 +6 耐久并解锁海空引导白磷炮（ATK 4 / RNG 3，直挂白磷烈焰）。", art: "./assets/StructureModels/WhiteEagle/hq_portrait.png" },
-        { id: "BH_BAR", slot: "直建①", kind: "hq_build", techTier: "T1", name: "强袭伞降营", cost: 2, power: "-1", hp: 6, arm: 0, prereq: "点击大本营直建", effect: "解锁 T1 喷火与空降步兵（天际喷火强袭班、信标伞降突击班、★维罗妮卡）及 T2 渡鸦旋翼机。", art: "./assets/StructureModels/WhiteEagle/infantry_portrait.png" },
-        { id: "BH_FAC", slot: "直建②", kind: "hq_build", techTier: "T1", name: "海空地勤坪", cost: 3, power: "-2", hp: 8, arm: 0, prereq: "点击大本营直建", effect: "解锁 T1 爆燃快车与白磷坦克（地狱犬油料突击车、炽线白磷支援坦）。", art: "./assets/StructureModels/WhiteEagle/vehicle_portrait.png" },
-        { id: "BH_TECH", slot: "直建③", kind: "hq_build", techTier: "T2", name: "野战军械引导库", cost: 4, power: "-2", hp: 6, arm: 0, prereq: "需已建伞降营或地勤坪", effect: "解锁 T2 海空王牌（渡鸦倾转旋翼猎杀机群、焦土白磷破城机甲、★奥莉维亚）及总部二技能。", art: "./assets/StructureModels/WhiteEagle/tech_portrait.png" }
+        { id: "BH_BAR", slot: "直建①", kind: "hq_build", techTier: "T1", name: "强袭伞降营", cost: 2, power: "-1", hp: 6, arm: 0, prereq: "点击大本营直建（建后整体多冷却1回合）", effect: "解锁 T1 喷火与空降步兵（天际喷火强袭班、信标伞降突击班、★维罗妮卡）及 T2 渡鸦旋翼机。", art: "./assets/StructureModels/WhiteEagle/infantry_portrait.png" },
+        { id: "BH_FAC", slot: "直建②", kind: "hq_build", techTier: "T1", name: "海空地勤坪", cost: 4, power: "-2", hp: 8, arm: 0, prereq: "点击大本营直建（建后整体多冷却1回合）", effect: "解锁 T1 爆燃快车与白磷坦克（地狱犬油料突击车、炽线白磷支援坦）。", art: "./assets/StructureModels/WhiteEagle/vehicle_portrait.png" },
+        { id: "BH_TECH", slot: "直建③", kind: "hq_build", techTier: "T2", name: "野战军械引导库", cost: 7, power: "-2", hp: 6, arm: 0, prereq: "需已建伞降营或地勤坪（建后整体多冷却1回合）", effect: "解锁 T2 海空王牌（渡鸦倾转旋翼猎杀机群、焦土白磷破城机甲、★奥莉维亚）及总部二技能。", art: "./assets/StructureModels/WhiteEagle/tech_portrait.png" }
       ],
       cards: [
         {

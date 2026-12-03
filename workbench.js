@@ -21,12 +21,12 @@
 
   // 核心持久化状态（向后兼容 v2 存档，并新增 simTraits / simSpell / allowFlexDeck）
   let reviewState = {
-    version: "3.6-proposal-decks",
+    version: "3.7-v22-ingame",
     factionNotes: {},
     itemEdits: {},
     customCards: {},
     proposalFeedback: {}, // { [propId]: { decision: "approve"|"reject"|"pending", comment: "" } }
-    proposalPreviewActive: false,
+    proposalPreviewActive: true,
     appliedProposalVersion: "",
     settings: {
       useEditedInSim: true,
@@ -410,8 +410,8 @@
       }
     } catch (_) {}
 
-    // 若本机存档曾开启上一版(v2.0)提案预览，自动同步刷新至最新(v2.1)提案，清理已被撤回的2费与传说卡旧覆盖
-    if (reviewState.proposalPreviewActive && window.ST_BALANCE_PROPOSAL && reviewState.appliedProposalVersion !== window.ST_BALANCE_PROPOSAL.version) {
+    // 默认自动同步实装版(v2.2)数值进沙盘（除非玩家在当前 v2.2 版本下手动点击了“撤回恢复原版”）
+    if (window.ST_BALANCE_PROPOSAL && reviewState.appliedProposalVersion !== window.ST_BALANCE_PROPOSAL.version && reviewState.appliedProposalVersion !== "manual-reverted-v22") {
       syncProposalOverridesSilent(true);
     }
 
@@ -1449,12 +1449,16 @@
     document.getElementById("btnResetAllData")?.addEventListener("click", () => {
       if (!confirm("确定清空所有改卡数值与自定义新增单位，恢复五国初始数据吗？")) return;
       reviewState = {
-        version: "3.0-mobile-sim",
+        version: "3.7-v22-ingame",
         factionNotes: {},
         itemEdits: {},
         customCards: {},
+        proposalFeedback: {},
+        proposalPreviewActive: true,
+        appliedProposalVersion: "",
         settings: { useEditedInSim: true, allowFlexDeck: true }
       };
+      syncProposalOverridesSilent(true);
       schedulePersist();
       renderWorkbench();
       showToast("↺ 已恢复全部出厂默认设置");
@@ -1513,7 +1517,7 @@
       }
       reviewState.appliedProposalVersion = PROP.version;
     } else {
-      reviewState.appliedProposalVersion = "";
+      reviewState.appliedProposalVersion = "manual-reverted-v22";
     }
     reviewState.proposalPreviewActive = !!enable;
   }
@@ -1522,7 +1526,7 @@
     syncProposalOverridesSilent(enable);
     schedulePersist();
     renderWorkbench();
-    showToast(enable ? "🧪 已套用 v2.1 平衡调整方案！可去【实战模拟】或【纯数值横条】查看改前→改后高亮" : "↺ 已撤回提案预览，恢复调整前原版数值");
+    showToast(enable ? "🧪 已启用 v2.2 游戏实装版数值！可去【实战模拟】或【纯数值横条】查看改前→改后高亮" : "↺ 已临时切回调整前原版数值以供对比");
   }
 
   function buildProposalFeedbackMarkdown() {
@@ -1781,7 +1785,7 @@
       <section class="audit-hero-banner">
         <div class="audit-hero-head">
           <div>
-            <div class="audit-eyebrow">📋 v2.1 全卡组 800+ SP 平衡方案 · 已标记：✅赞同 ${approvedCnt} / ✋不改 ${rejectedCnt} / 💬批注 ${commentedCnt}（共 ${totalItems} 项）</div>
+            <div class="audit-eyebrow">📋 v2.2 游戏实装正式版平衡方案 · 已标记：✅赞同 ${approvedCnt} / ✋不改 ${rejectedCnt} / 💬批注 ${commentedCnt}（共 ${totalItems} 项）</div>
             <h2>${esc(PROP.title)}</h2>
           </div>
         </div>
@@ -1790,39 +1794,39 @@
         <!-- 四大关键改前 vs 改后量化指标卡 -->
         <div class="v2-kpi-strip">
           <div class="v2-kpi-box">
+            <span class="k-lbl">🏗️ 基地直建与电厂</span>
+            <strong class="k-val">2 / 4 / 7费 + 冷却1轮</strong>
+            <span class="k-sub">全阵营电厂统一 +5 HP (12~15血)</span>
+          </div>
+          <div class="v2-kpi-box">
             <span class="k-lbl">🎯 非传说超远射程</span>
             <strong class="k-val">射5/全图 → 0 种</strong>
             <span class="k-sub">★传说卡100%恢复特殊射程</span>
           </div>
           <div class="v2-kpi-box">
-            <span class="k-lbl">🛡️ 莱茵常驻≥2甲卡</span>
-            <strong class="k-val">7 张 → 仅 3 张(T2)</strong>
-            <span class="k-sub">卸甲补蓝盾 · 套均稳居 856 SP</span>
-          </div>
-          <div class="v2-kpi-box">
-            <span class="k-lbl">⚡ 1~2费梯度校准</span>
+            <span class="k-lbl">🛡️ 莱茵卸甲 & 1~2费梯度</span>
             <strong class="k-val">1费 2攻/5~6血</strong>
-            <span class="k-sub">9张2费兵全员恢复原值不越级</span>
+            <span class="k-sub">莱茵卸重甲 · 9张2费恢复原值</span>
           </div>
           <div class="v2-kpi-box highlight">
-            <span class="k-lbl">🚀 15套卡组 800+ SP 托底</span>
+            <span class="k-lbl">🚀 15套卡组 830+ SP 托底</span>
             <strong class="k-val">${cmp ? `${cmp.under800BeforeCount}套<800 → ${cmp.under800AfterCount}套` : "5套<800 → 0套"}</strong>
-            <span class="k-sub">全员 ${cmp ? `${cmp.minAfterDeckSP}~${cmp.maxAfterDeckSP}` : "815~900"} SP · 均卡极差 ${cmp ? cmp.afterSpread : "0.19"} SP</span>
+            <span class="k-sub">全员 ${cmp ? `${cmp.minAfterDeckSP}~${cmp.maxAfterDeckSP}` : "830~915"} SP · 均卡极差 ${cmp ? cmp.afterSpread : "0.26"} SP</span>
           </div>
         </div>
 
         <div class="prop-toolbar-actions">
           ${reviewState.proposalPreviewActive ? `
             <button type="button" class="btn-big-cta" style="background:#dc2626;border-color:#fca5a5;color:#fff;" id="btnRevertProposalPreview">
-              ↺ 撤回 v2.1 预览 · 恢复调整前原版
+              ↺ 临时切回调整前原版对比
             </button>
           ` : `
             <button type="button" class="btn-big-cta add-unit" id="btnApplyProposalPreview">
-              🧪 一键套用 v2.1 方案进沙盘试玩
+              ✅ 恢复 v2.2 游戏实装版数值
             </button>
           `}
           <button type="button" class="btn-big-cta play-faction" id="btnApplyAndViewStrips">
-            📊 套用并去【纯数值横条】看全员前→后对比
+            📊 去【纯数值横条】看全员前→后对比
           </button>
           <button type="button" class="btn-action gold" id="btnCopyProposalFeedback">
             📋 复制我的审阅反馈
@@ -1837,7 +1841,7 @@
       ${decksCmpHtml}
 
       <section class="section-block">
-        <h3 class="section-title" style="margin-bottom:12px;">三、 全局核心整改原则（4 项）</h3>
+        <h3 class="section-title" style="margin-bottom:12px;">三、 全局核心整改原则（5 项 · 已同步进游戏）</h3>
         <div class="prop-cards-list">${sysHtml}</div>
       </section>
 

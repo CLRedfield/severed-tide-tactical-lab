@@ -222,6 +222,8 @@
       exhaustionStacks: 0,
       hqUnhealable: false,
       awakened: false,
+      permDoseImmunity: false,
+      hqBuildCooldownTurns: 0,
       passiveUsedThisTurn: false,
       stealManaUsedThisTurn: false,
       hqSkillUsed: { HQ1: false, HQ2: false, REPAIR: false },
@@ -486,6 +488,7 @@
     t.hqSkillUsed = { HQ1: false, HQ2: false, REPAIR: false };
     t.turnGlobalBuff = { atk: 0, mov: 0, ignoreTerrain: false, killRefresh: false, thermalAll: false, mobileAnchor: false, sonicAll: 0, doubleKnock: false, doubleRaidCamo: false };
 
+    if (t.turnsTaken > 1 && t.hqBuildCooldownTurns > 0) t.hqBuildCooldownTurns--;
     if (t.stolenPowerTurns > 0) t.stolenPowerTurns--;
     if (t.stolenPowerBonusTurns > 0) t.stolenPowerBonusTurns--;
 
@@ -674,7 +677,7 @@
       }
 
       // 白鹫腕部剂量超频反噬：若带剂量且本回合未参与击杀/拆建筑且未镇静，扣减剂量阶数真伤！
-      if ((e.doseStage || 0) > 0 && !e.gotKillThisTurn && !e.sedatedThisTurn) {
+      if ((e.doseStage || 0) > 0 && !t.permDoseImmunity && !e.gotKillThisTurn && !e.sedatedThisTurn) {
         const recoil = e.doseStage;
         pushLog(state, `💉 【剂量反噬】${e.name} 本回合未见血，承受 ${recoil} 点过载反噬真伤！`);
         applyRawDamage(state, e, recoil, null, true, "💉反噬");
@@ -737,6 +740,8 @@
     const t = state.teams[teamIdx];
     const bDef = t.spec.hqBuildings[role];
     if (!bDef) return { ok: false, reason: "无此科技建筑" };
+    if ((t.hqBuildCooldownTurns || 0) >= 2) return { ok: false, reason: "本回合已直建（下回合仍整体冷却1回合）" };
+    if ((t.hqBuildCooldownTurns || 0) === 1) return { ok: false, reason: "总部直建整体冷却中（下回合恢复）" };
     if (t.mana < bDef.cost) return { ok: false, reason: `资金不足（需 ${bDef.cost} 费）` };
     if (role === "tech") {
       const hasT1 = hasActiveTechBuilding(state, teamIdx, "infantry") || hasActiveTechBuilding(state, teamIdx, "vehicle");
@@ -899,9 +904,10 @@
     const t = state.teams[teamIdx];
     const bDef = t.spec.hqBuildings[role];
     t.mana -= bDef.cost;
+    t.hqBuildCooldownTurns = 2;
     const ent = spawnHqBuilding(state, teamIdx, role, q, r);
     pushVfx(state, { type: "ring", q, r, color: "#38bdf8" });
-    pushLog(state, `🏗️ ${t.spec.name} 大本营直建【${ent.name}】（-${bDef.cost}费）`);
+    pushLog(state, `🏗️ ${t.spec.name} 大本营直建【${ent.name}】（-${bDef.cost}费 · 下回合直建整体冷却1回合）`);
     return true;
   }
 
@@ -1827,7 +1833,10 @@
       }
     }
     if (dead.cardId === "NOD_DECOY_TOKEN") {
-      if (killer && !killer.isBuilding) killer.disabledTurns = 1;
+      if (killer && !killer.isBuilding) {
+        if ((dead.maxHp || 1) >= 4) applyRawDamage(state, killer, 2, dead, true, "⚡幻影电弧");
+        if (killer.hp > 0) killer.disabledTurns = 1;
+      }
       const tl = getTile(state, dead.q, dead.r);
       if (tl) { tl.beaconOwner = dead.team; tl.beaconTurns = 2; }
     }
@@ -1920,19 +1929,42 @@
     // 1. 指挥官觉醒卡
     if (def.kind === "awakening") {
       t.awakened = true;
+      const isV2Awaken = String(def.effect || "").includes("+8");
       const hq = state.entities.find(e => e.hp > 0 && e.team === teamIdx && e.bRole === "hq");
       if (hq) {
-        const hpBonus = t.spec.key === "ST" ? 8 : 6;
+        const hpBonus = (isV2Awaken || t.spec.key === "ST") ? 8 : 6;
         hq.maxHp += hpBonus;
         hq.hp += hpBonus;
-        hq.atk = def.atk || 4;
-        hq.rng = def.rng || 3;
+        hq.atk = isV2Awaken ? 5 : (def.atk || 4);
+        hq.rng = (t.spec.key === "ST" || t.spec.key === "NOD") ? 4 : (def.rng || 3);
         hq.attacksLeft = 1;
         if (t.spec.key === "GDI") hq.simTraits.push("spotMark");
         if (t.spec.key === "ST") hq.simTraits.push("railPierce");
         if (t.spec.key === "ZOCOM") hq.simTraits.push("sonic2");
         if (t.spec.key === "BH") hq.simTraits.push("burn2");
         pushVfx(state, { type: "ring", q: hq.q, r: hq.r, color: "#fbbf24" });
+      }
+      if (isV2Awaken) {
+        if (t.spec.key === "GDI") {
+          state.entities.filter(e => e.hp > 0 && e.team === teamIdx && !e.isBuilding).forEach(e => {
+            e.permAtkBonus = (e.permAtkBonus || 0) + 1;
+            grantGuard(state, e, 1);
+          });
+        } else if (t.spec.key === "ST") {
+          state.entities.filter(e => e.hp > 0 && e.team === teamIdx).forEach(e => grantGuard(state, e, 3));
+        } else if (t.spec.key === "ZOCOM") {
+          state.entities.filter(e => e.hp > 0 && e.team === teamIdx && !e.isBuilding).forEach(e => setClearanceField(state, e.q, e.r, 2));
+        } else if (t.spec.key === "NOD") {
+          const enemyHq = state.entities.find(e => e.hp > 0 && e.team !== teamIdx && e.bRole === "hq");
+          const candTiles = Object.values(state.tiles).filter(tl => tl.terrain !== "ridge" && tl.beaconOwner !== teamIdx);
+          if (enemyHq) candTiles.sort((a, b) => Math.abs(hexDist(a, enemyHq) - 3) - Math.abs(hexDist(b, enemyHq) - 3));
+          candTiles.slice(0, 3).forEach(tl => { tl.beaconOwner = teamIdx; tl.beaconTurns = 3; });
+        } else if (t.spec.key === "BH") {
+          t.permDoseImmunity = true;
+          state.entities.filter(e => e.hp > 0 && e.team === teamIdx && !e.isBuilding).forEach(e => {
+            e.doseStage = Math.min(3, Math.max(1, (e.doseStage || 0) + 1));
+          });
+        }
       }
       if (isOd) {
         if (t.spec.key === "GDI") {
@@ -2330,11 +2362,13 @@
       }
       case "ST_14_railVolley": {
         const al = getEntityAt(state, q, r);
+        const v2 = String(def.effect || "").includes("+2");
         if (al && !al.isBuilding) {
+          if (v2) grantGuard(state, al, 2);
           al.attacksLeft += 1;
-          pushVfx(state, { type: "floatText", q, r, text: "+1 齐射装填!", color: "#e2a43b" });
+          pushVfx(state, { type: "floatText", q, r, text: v2 ? "+2盾 & 齐射!" : "+1 齐射装填!", color: "#e2a43b" });
         }
-        pushLog(state, `🎯 ${t.spec.name} 发动【磁轨校准齐射】，${al?.name || "机甲"} 额外获得 1 次射击！`);
+        pushLog(state, `🎯 ${t.spec.name} 发动【磁轨校准齐射】，${al?.name || "机甲"} ${v2 ? "获得 +2 护盾并" : ""}额外获得 1 次射击！`);
         break;
       }
       case "ST_15_ironFront": {
@@ -2353,12 +2387,17 @@
       }
       case "ST_EX3_hydraulicRam": {
         const al = getEntityAt(state, q, r);
+        const v2 = String(def.effect || "").includes("+5");
         if (al && !al.isBuilding) {
-          grantGuard(state, al, 4);
+          grantGuard(state, al, v2 ? 5 : 4);
           for (const nb of getNeighbors(state.map, al.q, al.r)) {
             const en = getEntityAt(state, nb.q, nb.r);
-            if (en && en.team !== teamIdx) applyRawDamage(state, en, al.guard, al, false, "🛡️盾量冲撞");
+            if (en && en.team !== teamIdx) {
+              applyRawDamage(state, en, al.guard, al, false, "🛡️盾量冲撞");
+              if (v2 && en.hp > 0 && !en.isBuilding) applyKnockback(state, al, en);
+            }
           }
+          if (v2) drawCards(state, teamIdx, 1);
         }
         break;
       }
@@ -2457,12 +2496,14 @@
       }
       case "NOD_13_surgeDrive": {
         const al = getEntityAt(state, q, r);
+        const v2 = String(def.effect || "").includes("+2 ATK");
         if (al) {
+          if (v2) al.tempAtkBonus = (al.tempAtkBonus || 0) + 2;
           al.movLeft += 2;
-          al.tempDrift = 1;
+          al.tempDrift = v2 ? 2 : 1;
         }
-        if (t.deck.length > 5) drawCards(state, teamIdx, 1);
-        pushLog(state, `⚡ ${t.spec.name} 开启【冷链超导加速】(+2移 & 战后漂移)！`);
+        if (v2 || t.deck.length > 5) drawCards(state, teamIdx, 1);
+        pushLog(state, `⚡ ${t.spec.name} 开启【冷链超导加速】(${v2 ? "+2攻/+2移 & 漂移2格" : "+2移 & 战后漂移"})！`);
         break;
       }
       case "NOD_14_gridBlackout": {
@@ -2487,21 +2528,25 @@
         break;
       }
       case "NOD_EX3_holoDecoy": {
+        const v2 = String(def.effect || "").includes("3 具");
+        const maxSpawn = v2 ? 3 : 2;
+        const decoyHp = v2 ? 4 : 1;
         let spawned = 0;
         for (const pt of [{ q, r }, ...getNeighbors(state.map, q, r)]) {
-          if (spawned >= 2) break;
+          if (spawned >= maxSpawn) break;
           if (!getEntityAt(state, pt.q, pt.r) && getTile(state, pt.q, pt.r)?.terrain !== "ridge") {
             state.entities.push({
               uid: state.nextUid++, team: teamIdx, cardId: "NOD_DECOY_TOKEN", name: "全息摩托幻影",
               art: "./assets/Units/AzureMist/TidePatrolBike_thumb.png",
               isBuilding: false, unitClass: "vehicle", q: pt.q, r: pt.r,
-              hp: 1, maxHp: 1, atk: 0, arm: 0, guard: 0, mov: 4, movLeft: 2, rng: 1, attacksLeft: 0,
+              hp: decoyHp, maxHp: decoyHp, atk: 0, arm: 0, guard: 0, mov: 4, movLeft: 2, rng: 1, attacksLeft: 0,
               disabledTurns: 0, burnTurns: 0, burnTier: 0, simTraits: []
             });
             spawned++;
           }
         }
-        pushLog(state, `👻 ${t.spec.name} 投影出 ${spawned} 台【全息摩托幻影】诱饵！`);
+        if (v2) drawCards(state, teamIdx, 1);
+        pushLog(state, `👻 ${t.spec.name} 投影出 ${spawned} 台【全息摩托幻影】(${decoyHp}HP)诱饵${v2 ? "并抽 1 牌" : ""}！`);
         break;
       }
       case "BH_12_supplyPod": {
@@ -2572,26 +2617,35 @@
         break;
       }
       case "GDI_EX8_militaryTrain": {
+        const v2 = String(def.effect || "").includes("4 HP");
         drawCards(state, teamIdx, 1);
         const al = getEntityAt(state, q, r);
         if (al && al.team === teamIdx) {
-          healEntity(state, al, 3);
+          healEntity(state, al, v2 ? 4 : 3);
+          if (v2) grantGuard(state, al, 3);
           if (!al.isBuilding) {
             al.tempRailMove = true;
-            al.tempAtkBonus = (al.tempAtkBonus || 0) + 1;
+            if (v2) {
+              al.permAtkBonus = (al.permAtkBonus || 0) + 2;
+              if (!al.simTraits.includes("railMove")) al.simTraits.push("railMove");
+            } else {
+              al.tempAtkBonus = (al.tempAtkBonus || 0) + 1;
+            }
           }
         }
         pushLog(state, `🚂 ${t.spec.name} 发动【北陆战时军列调拨】，过牌修整并授予窄轨急行！`);
         break;
       }
       case "ST_EX8_reactorVent": {
+        const v2 = String(def.effect || "").includes("+4 护盾");
         const bld = getEntityAt(state, q, r);
         if (bld && bld.team === teamIdx && bld.isBuilding) {
           bld.hp = Math.max(1, bld.hp - 2);
           t.mana += 2;
           const mech = state.entities.find(m => m.hp > 0 && m.team === teamIdx && !m.isBuilding && m.unitClass === "vehicle") || bld;
-          grantGuard(state, mech, 2);
-          pushLog(state, `⚡ 【应急铅封反应炉过载】泄压换取 +2 临时资金并为 ${mech.name} 焊接 +2 护盾！`);
+          grantGuard(state, mech, v2 ? 4 : 2);
+          if (v2) healEntity(state, mech, 2);
+          pushLog(state, `⚡ 【应急铅封反应炉过载】泄压换取 +2 临时资金并为 ${mech.name} 焊接 +${v2 ? 4 : 2} 护盾！`);
         }
         break;
       }
@@ -2609,21 +2663,39 @@
         break;
       }
       case "NOD_EX8_blackMarketSiphon": {
+        const v2 = String(def.effect || "").includes("+2 ~ +4");
         const beacons = Object.values(state.tiles).filter(tl => tl.beaconOwner === teamIdx && tl.beaconTurns > 0).length;
-        const disabledEnemyBlds = state.entities.filter(e => e.hp > 0 && e.team !== teamIdx && e.isBuilding && e.disabledTurns > 0).length;
-        const gain = Math.min(3, Math.max(1, beacons + disabledEnemyBlds));
+        const disabledEnemies = state.entities.filter(e => e.hp > 0 && e.team !== teamIdx && e.disabledTurns > 0).length;
+        const gain = v2 ? Math.min(4, Math.max(2, 1 + beacons + disabledEnemies)) : Math.min(3, Math.max(1, beacons + disabledEnemies));
         t.mana += gain;
+        if (v2) {
+          const bestAlly = state.entities.filter(e => e.hp > 0 && e.team === teamIdx && !e.isBuilding)
+            .sort((a, b) => (b.attacksLeft - a.attacksLeft) || ((b.atk || 0) - (a.atk || 0)))[0];
+          if (bestAlly) {
+            bestAlly.tempAtkBonus = (bestAlly.tempAtkBonus || 0) + 2;
+            bestAlly.movLeft += 2;
+          }
+        }
         drawCards(state, teamIdx, 1);
-        pushLog(state, `💰 【黑市冷链资金截留】感应场上信标与断电建筑，瞬间截留 +${gain} 临时资金并抽 1 牌！`);
+        pushLog(state, `💰 【黑市冷链资金截留】感应场上信标与瘫痪敌军，瞬间截留 +${gain} 临时资金并抽 1 牌！`);
         break;
       }
       case "BH_EX8_combatSedative": {
+        const v2 = String(def.effect || "").includes("3 HP");
         state.entities.filter(e => e.hp > 0 && e.team === teamIdx && !e.isBuilding).forEach(e => {
           e.sedatedThisTurn = true;
-          if ((e.doseStage || 0) > 0) healEntity(state, e, 2);
+          if (v2) {
+            healEntity(state, e, 3);
+            if ((e.doseStage || 0) > 0) {
+              grantGuard(state, e, 3);
+              e.tempAtkBonus = (e.tempAtkBonus || 0) + 2;
+            }
+          } else if ((e.doseStage || 0) > 0) {
+            healEntity(state, e, 2);
+          }
         });
         drawCards(state, teamIdx, 1);
-        pushLog(state, `💉 【肾上腺素极限镇静剂】全军免除本回合剂量反噬，狂战士回血并抽 1 牌！`);
+        pushLog(state, `💉 【肾上腺素极限镇静剂】全军免除本回合剂量反噬${v2 ? "、全体回3血并为狂战士赋予+3盾+2攻" : "，狂战士回血"}并抽 1 牌！`);
         break;
       }
     }

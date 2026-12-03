@@ -825,7 +825,7 @@
               🃏 手牌 (${activeT.hand.length})
             </button>
             <button type="button" class="dock-tab-btn ${ix.dockTab === "build" ? "active" : ""}" data-dock-tab="build">
-              🏗️ 基地直建
+              🏗️ 基地直建${(activeT.hqBuildCooldownTurns || 0) > 0 ? " (⏳冷却)" : ""}
             </button>
             <button type="button" class="dock-tab-btn ${ix.dockTab === "hqskill" ? "active" : ""}" data-dock-tab="hqskill">
               ⚡ 总部技能
